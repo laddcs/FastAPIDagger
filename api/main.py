@@ -1,5 +1,6 @@
 from fastapi import FastAPI, File, UploadFile
 from pydantic import BaseModel
+import pydantic
 import shutil
 import subprocess
 
@@ -11,7 +12,7 @@ app = FastAPI()
 
 @app.get("/")
 def root():
-    return {"Hello": "World"}
+    return {"Hello": "Wes"}
 
 
 @app.post("/uploadfile/") # Can upload a file with this endpoint that is used as input to DAGGER

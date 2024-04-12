@@ -12,8 +12,8 @@ import csv
 from scipy.stats import gaussian_kde, entropy
 from scipy.integrate import quad
 from sklearn import preprocessing
-import convertToMat
-import processNASAData
+#import convertToMat
+#import processNASAData
 import sys
 
 print(sys.argv)
