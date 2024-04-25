@@ -1,14 +1,13 @@
 import numpy as np
 import torch
 from torch import nn
-import matplotlib.pyplot as plt
+#import matplotlib.pyplot as plt
 import scipy.io
 from torchvision.transforms import transforms
 import random as rnd
 from torch.utils.data import DataLoader, Dataset
 import os
 from torch.autograd import Variable
-import csv
 from scipy.stats import gaussian_kde, entropy
 from scipy.integrate import quad
 from sklearn import preprocessing
@@ -22,7 +21,7 @@ name_of_variable = sys.argv[2]
 # Loading training data >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
 truncate = True
 
-if name_of_file.endswith('.mat') == False:
+'''if name_of_file.endswith('.mat') == False:
     print(f'Converting {name_of_file} to .mat')
 
     sep = ' ' # Space-delimited data
@@ -36,7 +35,7 @@ if name_of_file.endswith('.mat') == False:
     #convertToMat.convertToMatCMAPPS(name_of_file, sep, column_names, 'Pchip')
     name_of_file = os.path.splitext(name_of_file)[0] + '.mat'
     print(name_of_file)
-
+'''
 toy_data = scipy.io.loadmat(name_of_file)
 
 print(toy_data)
@@ -524,7 +523,7 @@ if __name__ == '__main__':
     else:
         model.trainModel()
         # Testing autoencoder
-        torch.save(model.state_dict(), name_of_model_file)
+        #torch.save(model.state_dict(), name_of_model_file)
     # Saving encoded toy data for training GAN
     data_enc = model.encode()
     print(data_enc)
@@ -563,13 +562,10 @@ if __name__ == '__main__':
     noise = torch.Tensor(np.random.normal(0, 1, (btch_sz, 32)))
     # Make Fake data
     generated_data = generator_instance(noise)
-    np.save('generatedData_{}.npy'.format(name_of_variable), generated_data.detach().numpy())
-        
-   # else:
-       # generated_data = torch.from_numpy(np.load('generatedData_{}.npy'.format(name_of_variable)))
 
+    os.makedirs('results', exist_ok=True)
+    np.save(os.path.join('results', 'generatedData_{}.npy'.format(name_of_variable)), generated_data.detach().numpy())
+        
     decoded_data = model.decoder(generated_data)
 
-    
-    # np.savetxt('fakeData_{}.csv'.format(os.path.splitext(name_of_file)[0]), decoded_data.detach().numpy(), delimiter=',')
-    np.savetxt('fakeData_{}.csv'.format(name_of_variable), decoded_data.detach().numpy(), delimiter=',')
+    np.savetxt(os.path.join('results', 'fakeData_{}.csv'.format(name_of_variable)), decoded_data.detach().numpy(), delimiter=',')

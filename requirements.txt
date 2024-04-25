@@ -3,8 +3,9 @@ pydantic==2.6.3
 uvicorn==0.27.1
 python-multipart
 numpy==1.24.4
-torch==2.0.1
-matplotlib==3.3.1
-scipy==1.10.1
-torchvision==0.15.2
-scikit-learn==0.23.2
+#torch==2.0.1
+#scipy==1.10.1
+#torchvision==0.15.2
+#scikit-learn==0.23.2
+# These last 4 commented out dependencies are required but it takes forever to build the image when including them in this file. 
+# To get around this I just run "pip install" from the server to install these on the server directly. Use the option "--no-cache-dir" if there are memory issues'''
