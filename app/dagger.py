@@ -14,7 +14,11 @@ from sklearn import preprocessing
 #import convertToMat
 #import processNASAData
 import sys
+import logging
 
+logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
+logger = logging.getLogger("Logger")
+logger.info("Inside DAGGER")
 print(sys.argv)
 name_of_file = sys.argv[1]
 name_of_variable = sys.argv[2]
@@ -22,7 +26,7 @@ name_of_variable = sys.argv[2]
 truncate = True
 
 '''if name_of_file.endswith('.mat') == False:
-    print(f'Converting {name_of_file} to .mat')
+    logger.info(f'Converting {name_of_file} to .mat')
 
     sep = ' ' # Space-delimited data
     #sep = ',' # Commma-delimited data
@@ -38,9 +42,9 @@ truncate = True
 '''
 toy_data = scipy.io.loadmat(name_of_file)
 
-print(toy_data)
+logger.info(toy_data)
 data_array = np.float32(toy_data[name_of_variable])
-print(data_array.shape)
+logger.info(data_array.shape)
 trans = transforms.Compose([transforms.ToTensor()])
 data_tensor = trans(data_array)
 
@@ -55,8 +59,8 @@ normalized = formatted.transform(data_array)
 data_array = normalized.T
 data_tensor = trans(data_array)
 
-print(data_tensor.shape)
-print(data_tensor)
+logger.info(data_tensor.shape)
+logger.info(data_tensor)
 
 # <<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
 
@@ -137,7 +141,7 @@ class Autoencoder(nn.Module):
                 loss.backward()
                 self.optimizer.step()
 
-            print('epoch [{}/{}], loss:{:.8f}'
+            logger.info('epoch [{}/{}], loss:{:.8f}'
                   .format(epoch + 1, self.epochs, loss.data))
 
     def testModel(self):
@@ -324,7 +328,7 @@ def gan_train(true_data, batch_size: int = gan_batch_sz, training_steps: int = g
             d_loss.backward()  # If didn't use detach() for gen_imgs, all weights of the generator will be calculated with backward().
             optimizer_D.step()
 
-        print('\t GAN tr. step [{}/{}] - Discr. loss: {:.8f}; Gen. loss: {:.8f}'.format(i+1, training_steps, d_loss, g_loss))
+        logger.info('\t GAN tr. step [{}/{}] - Discr. loss: {:.8f}; Gen. loss: {:.8f}'.format(i+1, training_steps, d_loss, g_loss))
 
     return gen_imgs
 
@@ -395,19 +399,19 @@ def wassertein_gan_train(true_data, batch_size: int = gan_batch_sz, training_ste
                 generator_optimizer.step()
             batches_done += 1
 
-        print('\t Wass. GAN tr. step [{}/{}] - Discr. loss: {:.8f}; Gen. loss: {:.8f}'.format(epoch + 1, training_steps, discriminator_loss, generator_loss))
+        logger.info('\t Wass. GAN tr. step [{}/{}] - Discr. loss: {:.8f}; Gen. loss: {:.8f}'.format(epoch + 1, training_steps, discriminator_loss, generator_loss))
 
     return critics_fake_imgs, generator
 
 def mean_n_stDev_signal(signals_array): # Just returns mean and standard deviation of a given array
-    print(signals_array.shape)
+    logger.info(signals_array.shape)
     mean_sgnl = np.average(signals_array, axis=0)
     std_sgnl = np.std(signals_array, axis=0)
 
     return mean_sgnl, std_sgnl
 
 def mean_n_var_signal(signals_array): # Just returns mean and standard deviation of a given array
-    print(signals_array.shape)
+    logger.info(signals_array.shape)
     mean_sgnl = np.average(signals_array, axis=0)
     var_sgnl = np.var(signals_array, axis=0)
 
@@ -526,19 +530,19 @@ if __name__ == '__main__':
         #torch.save(model.state_dict(), name_of_model_file)
     # Saving encoded toy data for training GAN
     data_enc = model.encode()
-    print(data_enc)
+    logger.info(data_enc)
 
-    print(data_tensor.shape)
-    print(type(data_tensor))
-    print(data_tensor)
+    logger.info(data_tensor.shape)
+    logger.info(type(data_tensor))
+    logger.info(data_tensor)
     #compare output and data_tensor
 
     data_enc_array = data_enc.detach().numpy().reshape(num_train_pnts, ltnt_space_dimens) # mapping to smaller dimensions
     decoded_data = model.decoder(data_enc) #decode
     output, loss = model.testModel()
-    print(output)
-    print(output.shape)
-    print(type(output))
+    logger.info(output)
+    logger.info(output.shape)
+    logger.info(type(output))
     output_array = torch.squeeze(output).detach().numpy()
     loss = loss.detach().numpy()
 

@@ -2,12 +2,21 @@ FROM python:3.8.2
 
 WORKDIR /code
 
+RUN apt-get update && apt-get install -y \
+    gfortran \
+    libopenblas-dev \
+    libfftw3-dev
+
+RUN pip install --no-cache-dir --upgrade pip
+RUN pip install --no-cache-dir jupyter
+
 COPY ./requirements.txt /code/requirements.txt
 
 # Install dependencies with no cache to reduce layer size
 RUN pip install --no-cache-dir --upgrade --default-timeout=1000000 -r requirements.txt
 # Copy the code into the working directory
 COPY ./app /code/app
+COPY ./results /code/results
 
 # Copy SSL certificate and key into the container
 COPY ./cert.pem /code/cert.pem
