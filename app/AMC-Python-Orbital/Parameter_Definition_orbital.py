@@ -10,9 +10,9 @@ from Python_Translation_orbital.Alt_prop_func_dummy import Alt_Prop_Func
 from Python_Translation_orbital.TLE2cart import TLE_to_ECI
 import time
 import matplotlib.pyplot as plt
+import sys
 
 # Set up logging
-
 logging.basicConfig(filename='amc_progress.log', level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
 error_logger = logging.getLogger('ErrorLogger')
 error_handler = logging.FileHandler('amc_error.log')
@@ -42,7 +42,12 @@ def QoI_func_dummy(particles):
 try:
     start = time.time()
 
-    logging.info("Script started")
+    logging.info("Script started (old)")
+     # Read TLE file from command line arguments
+    if len(sys.argv) != 2:
+        raise ValueError("Usage: python script.py <tle_file>")
+    tle_file = sys.argv[1].split('/')[-1]
+    logging.info(tle_file)
 
     param = {}
     param['cores'] = 3
@@ -61,8 +66,8 @@ try:
 
     # ----- propagation time: units seconds--------------------------------
     Initial_Time = 0
-    Final_Time = 60   # 10 pi
-    Number_Time_Steps = 10
+    Final_Time = 60*60*24
+    Number_Time_Steps = 30000
     Number_Time_Steps = Number_Time_Steps+1
 
     param['time_vector'] = np.linspace(Initial_Time, Final_Time, Number_Time_Steps)
@@ -75,7 +80,7 @@ try:
     # ----- initial uncertainty: situational -----------------------------------
 
 
-    r_I, v_I, year, month, day, hours, minutes, seconds = TLE_to_ECI()
+    r_I, v_I, year, month, day, hours, minutes, seconds = TLE_to_ECI(tle_file) # pass tle file
 
     print(r_I)
     print(v_I)
@@ -126,16 +131,14 @@ try:
 
     MC_Sample = AMC_Driver(param)
 
-    logging.info("AMC Driver completed")
-
-
+    logging.info("AMC Driver completed (old)")
 
     end = time.time()
 
-    logging.info(f"Time Elapsed: {end - start}")
+    logging.info(f"Old AMC code Time Elapsed: {end - start}")
 
     # print(end-start)
     print('Time Elapsed: ',end-start)
-except:
+except Exception as e:
     error_logger.error(f"Error in script execution: {e}")
     raise

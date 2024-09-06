@@ -20,13 +20,13 @@ eastern = timezone('US/Eastern')
 
 
 
-def TLE_to_ECI():
+def TLE_to_ECI(tle_file):
     # myfile = open("iss.txt", "r")
     # myfile = open("iss.txt")
     #myfile = open("starship_tle_3.txt")
     script_dir = os.path.dirname(__file__)
     # Define the full path to tle_input.txt
-    tle_input_path = os.path.join(script_dir, 'tle_input.txt')
+    tle_input_path = os.path.join(script_dir, tle_file)
 
     myfile = open(tle_input_path)
     myline = myfile.readlines()

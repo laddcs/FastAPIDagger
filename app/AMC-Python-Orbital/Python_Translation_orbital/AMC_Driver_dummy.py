@@ -21,6 +21,7 @@ from matplotlib.patches import Ellipse
 import matplotlib.transforms as transforms
 from Python_Translation_orbital.utils.coord_transforms import ecef_to_geodetic
 from Python_Translation_orbital.utils.PCstats import calculate_centroid, calculate_covariance_matrix
+from datetime import datetime
 
 
 def plot_lat_lon_confidence(ecef_coords_km):
@@ -671,7 +672,10 @@ def AMC_Driver(param):
         
         r_ecef_array_pt = np.array([r_ecef_x, r_ecef_y, r_ecef_z])
         r_ecef_array = np.transpose(r_ecef_array_pt)
-        np.savetxt('r_ecef.txt', r_ecef_array, delimiter=',',fmt='%d')
+        dt_time = str(datetime.now())
+        np.savetxt(str(dt_time[0:4]) + '_' + str(dt_time[5:7]) + '_'  + str(dt_time[8:10]) + '_'\
+            + str(dt_time[11:13]) + '_' + str(dt_time[14:16]) + '_' + str(dt_time[17:19])\
+            + '.' + str(dt_time[20:26]) +  '.txt', r_ecef_array, delimiter=',',fmt='%f')
         
         
         print('r_ecef', r_ecef_array)
