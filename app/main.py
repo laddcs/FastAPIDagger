@@ -387,6 +387,29 @@ async def runamc(background_tasks: BackgroundTasks):
     except Exception as e:
         logger.error(f"Error in /runAMC/: {e}")
         raise HTTPException(status_code=500, detail=str(e))
+    
+@app.post("/runCPP/", include_in_schema=True)
+async def runcpp(background_tasks: BackgroundTasks):
+    """
+    ## Test
+    """
+    executable_path = os.path.join("AMC_C++_2024-09-09", "build", "le")
+    
+    # Ensure the executable exists
+    if not os.path.exists(executable_path):
+        raise HTTPException(status_code=404, detail="Executable not found")
+
+    try:
+        # Run the executable with input_param as an argument
+        result = subprocess.run([executable_path], capture_output=True, text=True)
+        
+        if result.returncode != 0:
+            raise HTTPException(status_code=500, detail=f"Execution failed: {result.stderr}")
+        
+        # Return the output of the executable
+        return {"output": result.stdout}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Error executing the program: {str(e)}")
 
 @app.get("/download-image/{image_name}", include_in_schema=True)
 async def download_image(image_name: str):

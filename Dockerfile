@@ -38,6 +38,11 @@ COPY ./results /code/results
 COPY ./cert.pem /code/cert.pem
 COPY ./key.pem /code/key.pem
 
+# Set the working directory to the build folder of the C++ project
+WORKDIR /code/app/AMC_C++_2024-09-09/build
+
+# Run CMake to configure the project, then build it with Make
+RUN cmake .. && make -j8
 # Expose the port the app runs on
 EXPOSE 443
 
