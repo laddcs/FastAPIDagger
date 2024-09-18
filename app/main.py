@@ -12,13 +12,13 @@ import shutil
 import subprocess
 import os
 import logging
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, date
 import numpy as np
 import pandas as pd
 from sklearn import preprocessing
 from typing import List, Optional, AsyncGenerator
 from app.task_manager import run_all_scripts
-from app.models import Base, User, SessionLocal, engine, UserRole
+from app.models import Base, User, SessionLocal, engine, UserRole, AMC_Executions
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -151,6 +151,21 @@ async def login_for_access_token(form_data: OAuth2PasswordRequestForm = Depends(
     access_token_expires = timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
     access_token = create_access_token(data={"sub": user.username}, expires_delta=access_token_expires)
     return {"access_token": access_token, "token_type": "bearer"}
+    
+@admin_router.post("/add_execution/")
+def add_execution(db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    # Create a new execution entry
+    new_execution = AMC_Executions(
+        id=current_user.id,  # Use the current user's ID
+        execution_date=date.today()  # Use today's date
+    )
+    
+    # Add and commit to the database
+    db.add(new_execution)
+    db.commit()
+    db.refresh(new_execution)
+    
+    return {"message": "Execution added", "execution_id": new_execution.execution_id, "user_id": new_execution.id}
 
 app.add_middleware(
     CORSMiddleware,

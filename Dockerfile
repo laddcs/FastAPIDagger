@@ -66,5 +66,5 @@ RUN cmake .. && make -j8
 EXPOSE 443
 
 # Start the FastAPI application with SSL
-CMD ["app.main:app", "--host", "0.0.0.0", "--port", "443", "--ssl-keyfile", "/code/key.pem", "--ssl-certfile", "/code/cert.pem"]
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "443", "--ssl-keyfile", "/code/key.pem", "--ssl-certfile", "/code/cert.pem"]
 
