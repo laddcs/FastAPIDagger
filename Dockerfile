@@ -8,7 +8,6 @@ RUN apt-get update && apt-get install -y \
     wget \
     git \
     build-essential \
-    nano \
     cmake \
     g++-13 \
     libblas-dev \
@@ -23,11 +22,6 @@ RUN wget https://github.com/Kitware/CMake/releases/download/v3.27.5/cmake-3.27.5
     && mkdir /opt/cmake \
     && sh cmake-3.27.5-linux-x86_64.sh --skip-license --prefix=/opt/cmake \
     && ln -s /opt/cmake/bin/cmake /usr/local/bin/cmake
-   
-RUN add-apt-repository ppa:ubuntu-toolchain-r/test -y \
-    && apt-get update
-    
-RUN apt-get install -y gcc-13 g++-13
 
 # Set GCC 13 as the default
 RUN update-alternatives --install /usr/bin/gcc gcc /usr/bin/gcc-13 60 \
@@ -43,22 +37,23 @@ RUN wget https://boostorg.jfrog.io/artifactory/main/release/1.82.0/source/boost_
 # Install oneTBB from source (latest)
 RUN git clone https://github.com/oneapi-src/oneTBB.git \
     && cd oneTBB \
+    && git checkout v2021.10.0 \
     && mkdir build && cd build \
     && cmake .. \
     && make -j$(nproc) \
     && make install
 
 # Install SUNDIALS from source (latest)
-
-RUN wget https://github.com/LLNL/sundials/releases/download/v7.1.1/sundials-7.1.1.tar.gz \
-    && tar xzvf sundials-7.1.1.tar.gz \
-    && cd sundials-7.1.1 \
+RUN git clone https://github.com/LLNL/sundials.git \
+    && cd sundials \
+    && git checkout v7.1.1 \
     && mkdir build && cd build \
     && cmake .. -DCMAKE_INSTALL_PREFIX=/usr/local \
     && make -j$(nproc) \
     && make install
 
 COPY ./app /code/app
+COPY ./results /code/results
 COPY ./cert.pem /code/cert.pem
 COPY ./key.pem /code/key.pem
 # Set working directory

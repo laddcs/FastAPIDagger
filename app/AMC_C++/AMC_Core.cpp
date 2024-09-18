@@ -203,7 +203,7 @@ void AMC_Core_function
     //-------
     std::random_device seed;
     std::mt19937 gen{seed()}; // seed the generator
-    std::uniform_int_distribution<> dist{1, Initial_Ensamble.size1()-1}; // set min and max
+    std::uniform_int_distribution<> dist{1, Initial_Ensamble.size1()}; // set min and max
     int rand_int = dist(gen); // generate number
     std::cout << "Computer guess: " << rand_int << '\n';
 
