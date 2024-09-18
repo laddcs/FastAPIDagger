@@ -13,8 +13,15 @@ RUN apt-get update && apt-get install -y \
     gnupg2 \
     apt-transport-https \
     unixodbc-dev \
-    libboost-all-dev
-
+    libboost-all-dev \
+    cmake \
+    build-essential \
+    libsundials-dev \
+    ninja-build \
+    pkg-config \
+    libtbb-dev 
+    
+    
 # Add Microsoft repository and install msodbcsql18 driver
 RUN curl https://packages.microsoft.com/keys/microsoft.asc | apt-key add - && \
     curl https://packages.microsoft.com/config/debian/10/prod.list > /etc/apt/sources.list.d/mssql-release.list && \
@@ -38,11 +45,6 @@ COPY ./results /code/results
 COPY ./cert.pem /code/cert.pem
 COPY ./key.pem /code/key.pem
 
-# Set the working directory to the build folder of the C++ project
-WORKDIR /code/app/AMC_C++_2024-09-09/build
-
-# Run CMake to configure the project, then build it with Make
-RUN cmake .. && make -j8
 # Expose the port the app runs on
 EXPOSE 443
 
