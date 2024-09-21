@@ -22,7 +22,6 @@ RUN apt-get update && apt-get install -y \
     cmake \
     build-essential
 
-
 # Add Microsoft repository and install msodbcsql18 driver
 RUN curl https://packages.microsoft.com/keys/microsoft.asc | tee /etc/apt/trusted.gpg.d/microsoft.asc && \
     curl https://packages.microsoft.com/config/ubuntu/$(lsb_release -rs)/prod.list | tee /etc/apt/sources.list.d/mssql-release.list && \
@@ -97,6 +96,7 @@ RUN cmake .. \
 #RUN cp /code/app/AMC_C++/build/AMC_run /code/app
 
 WORKDIR /code
+
 # Expose the port the app runs on
 EXPOSE 443
 
