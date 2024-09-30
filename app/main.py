@@ -5,20 +5,20 @@ from jose import JWTError, jwt
 from sqlalchemy.orm import Session
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, FileResponse
-from fastapi import FastAPI, File, UploadFile, HTTPException, BackgroundTasks, Depends, status, APIRouter
+from fastapi import FastAPI, File, UploadFile, HTTPException, BackgroundTasks, Depends, status, APIRouter, Form
 from passlib.context import CryptContext
 from pydantic import BaseModel
 import shutil
 import subprocess
 import os
 import logging
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, date, timezone
 import numpy as np
 import pandas as pd
 from sklearn import preprocessing
 from typing import List, Optional, AsyncGenerator
-from app.task_manager import run_all_scripts
-from app.models import Base, User, SessionLocal, engine, UserRole
+from app.task_manager import run_all_scripts, run_script
+from app.models import Base, User, SessionLocal, engine, UserRole, AMC_Executions
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -82,9 +82,9 @@ def verify_password(plain_password, hashed_password):
 def create_access_token(data: dict, expires_delta: Optional[timedelta] = None):
     to_encode = data.copy()
     if expires_delta:
-        expire = datetime.utcnow() + expires_delta
+        expire = datetime.now(timezone.utc) + expires_delta
     else:
-        expire = datetime.utcnow() + timedelta(minutes=15)
+        expire = datetime.now(timezone.utc) + timedelta(minutes=15)
     to_encode.update({"exp": expire})
     encoded_jwt = jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
     return encoded_jwt
@@ -122,7 +122,7 @@ async def get_current_admin_user(current_user: User = Depends(get_current_user))
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not enough permissions")
     return current_user
 
-@admin_router.post("/register", response_model=dict)
+@admin_router.post("/register", response_model=dict, include_in_schema=False)
 def register_user(user: UserCreate, db: Session = Depends(get_db), current_user: User = Depends(get_current_admin_user)):
     # Check if username already exists
     db_user = get_user(db, user.username)
@@ -151,6 +151,21 @@ async def login_for_access_token(form_data: OAuth2PasswordRequestForm = Depends(
     access_token_expires = timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
     access_token = create_access_token(data={"sub": user.username}, expires_delta=access_token_expires)
     return {"access_token": access_token, "token_type": "bearer"}
+    
+@admin_router.post("/add_execution/", include_in_schema=False)
+def add_execution(db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    # Create a new execution entry
+    new_execution = AMC_Executions(
+        id=current_user.id,  # Use the current user's ID
+        execution_date=date.today()  # Use today's date
+    )
+    
+    # Add and commit to the database
+    db.add(new_execution)
+    db.commit()
+    db.refresh(new_execution)
+    
+    return {"message": "Execution added", "execution_id": new_execution.execution_id, "user_id": new_execution.id}
 
 app.add_middleware(
     CORSMiddleware,
@@ -167,25 +182,25 @@ def root():
 # Function to run the script in the background
 async def run_script_in_background(script_path, tle_file):
     global errors
-    try:
-        command = ['/usr/local/bin/python3.8', script_path, tle_file]
-        result = await asyncio.create_subprocess_exec(*command, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-        stdout, stderr = await result.communicate()
-        if result.returncode == 0:
-            logger.info("Script executed successfully")
-            return {"output": stdout.decode()}
-        else:
-            logger.error("Script execution failed")
-            current_timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-            errors["errors"] = f'{current_timestamp}: Running script with TLE file {tle_file} failed. {stderr.decode()}'
-            logger.error(stderr.decode())
-            return {"error": stderr.decode(), "stdout": stdout.decode()}
-    except Exception as e:
+    #try:
+    command = ['/usr/bin/python3.8', script_path, tle_file]
+    result = await asyncio.create_subprocess_exec(*command, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    stdout, stderr = await result.communicate()
+    if result.returncode == 0:
+        logger.info("Script executed successfully")
+        return {"output": stdout.decode()}
+    else:
+        logger.error("Script execution failed")
+        current_timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        errors["errors"] = f'{current_timestamp}: Running script with TLE file {tle_file} failed. {stderr.decode()}'
+        logger.error(stderr.decode())
+        return {"error": stderr.decode(), "stdout": stdout.decode()}
+    '''except Exception as e:
         logger.error("Exception while running script")
         current_timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
         errors["errors"] = f'{current_timestamp}: Exception while running script with TLE file {tle_file}. {str(e)}'
         logger.error(str(e))
-        return {"error": str(e)}
+        return {"error": str(e)}'''
     
 @app.get("/listresults/", include_in_schema=False)
 def listResults():
@@ -259,40 +274,39 @@ async def create_upload_file(file: UploadFile = File(...)):
     finally:
         return JSONResponse(status_code=200, content={"message": "File uploaded successfully"})
 
-@app.post("/uploadTLE/", include_in_schema=True, summary="Specify one or more TLEs to use to run AMC") # Can upload a file with this endpoint that is used as input to DAGGER
-async def create_tle_file(tles: List[List[str]]):
+@app.post("/uploadTLE/", tags=["Re-entry events and Impact Location Prediction"], include_in_schema=True, summary="Specify a TLE to use to run AMC")
+async def create_tle_file(line1: str = Form(...), line2: str = Form(...)):
     """
-    This endpoint creates a TLE file from the provided list of TLEs.
-    Each TLE must be in the format of a list of two strings.
+    This endpoint creates a TLE file from two provided lines of TLE.
+
+    ### Parameters:
+    - line1: First line of the TLE.
+    - line2: Second line of the TLE.
 
     ### Example:
 
     ```json
-    [
-        [
-            "TLE 1 line 1",
-            "TLE 1 line 2"
-        ],
-        [
-            "TLE 2 line 1",
-            "TLE 2 line 2"
-        ]
-    ]
+    {
+        "line1": "TLE line 1",
+        "line2": "TLE line 2"
+    }
     ```
     """
-    directory_path = "app/AMC_numba/Python_Translation_orbital"
+
+    directory_path = "app/AMC_numba_4odeint/Python_Translation_orbital"
     os.makedirs(directory_path, exist_ok=True)
+
     # Define the path to save the file
     file_path = os.path.join(directory_path, "tle_input.txt")
+    
     try:
         with open(file_path, "w") as file:
-            for tle in tles:
-                file.write(tle[0] + "\n")
-                file.write(tle[1] + "\n")       
+            file.write(line1 + "\n")
+            file.write(line2 + "\n")
         return {"message": "TLE file created successfully"}
     except Exception as e:
         return JSONResponse(status_code=500, content={"message": f"TLE input file failed to create: {str(e)}"})
-
+    
 @app.post("/uploadTLEOld/", include_in_schema=False) # Can upload a file with this endpoint that is used as input to DAGGER
 async def create_tle_file(tles: List[List[str]]):
     directory_path = "app/AMC-Python-Orbital/Python_Translation_orbital"
@@ -316,13 +330,13 @@ async def run_dagger(inputs: daggerInput, background_tasks: BackgroundTasks):
     background_tasks.add_task(run_script_in_background, script_path, filepath, inputs.variable_name)
     return {"message": "Script execution started, check back for results"}
 
-@app.post("/runAMC/", include_in_schema=True, summary="Start running the AMC", description="Use the last uploaded TLE file to kick off an instance of AMC for each individual TLE")
+@app.post("/runAMC/",  tags=["Re-entry events and Impact Location Prediction"], include_in_schema=True, summary="Start running the AMC", description="Use the last uploaded TLE file to kick off an instance of AMC for each individual TLE")
 async def runamc(background_tasks: BackgroundTasks):
     """
     ## Test
     """
-    tle_file_path = "app/AMC_numba/Python_Translation_orbital/tle_input.txt"
-    script_path = "app/AMC_numba/Parameter_Definition_orbital.py"
+    tle_file_path = "app/AMC_numba_4odeint/Python_Translation_orbital/tle_input.txt"
+    script_path = "app/AMC_numba_4odeint/Parameter_Definition_orbital.py"
     
     # Read TLE file and split into pairs of lines
     try:
@@ -336,18 +350,17 @@ async def runamc(background_tasks: BackgroundTasks):
         tle_pairs = [(lines[i], lines[i+1]) for i in range(0, len(lines), 2)]
         
         # Generate TLE files
-        tle_files = []
+        tle_file = ""
         for tle1, tle2 in tle_pairs:
             timestamp = datetime.now().strftime("%Y%m%d%H%M%S%f")
-            tle_file = f"app/AMC_numba/Python_Translation_orbital/tle_{timestamp}.txt"
+            tle_file = f"app/AMC_numba_4odeint/Python_Translation_orbital/tle_{timestamp}.txt"
             print(tle_file)
             with open(tle_file, "w") as tle:
                 tle.write(tle1)
                 tle.write(tle2)
-            tle_files.append(tle_file)
         print(script_path)
         # Run all scripts concurrently in the background
-        background_tasks.add_task(run_all_scripts, script_path, tle_files)
+        background_tasks.add_task(run_script_in_background, script_path, tle_file)
         
         return {"message": f"Started {len(tle_pairs)} instances of the script"}
     
@@ -388,37 +401,36 @@ async def runamc(background_tasks: BackgroundTasks):
         logger.error(f"Error in /runAMC/: {e}")
         raise HTTPException(status_code=500, detail=str(e))
     
-@app.post("/runCPP/", include_in_schema=True)
-async def runcpp(background_tasks: BackgroundTasks):
-    """
-    ## Test
-    """
-    executable_path = os.path.join("AMC_C++_2024-09-09", "build", "le")
-    
+@app.post("/runCPP/", tags=["Re-entry events and Impact Location Prediction"], include_in_schema=True)
+async def runcpp():
+    executable_path = os.path.join("app", "AMC_C++", "build")
+    executable = "./AMC_run"
+
     # Ensure the executable exists
-    if not os.path.exists(executable_path):
-        raise HTTPException(status_code=404, detail="Executable not found")
+    if not os.path.exists(os.path.join(executable_path, "AMC_run")):
+        return JSONResponse(status_code=500, content={"detail": f"Executable not found: {executable_path}"})
 
     try:
-        # Run the executable with input_param as an argument
-        result = subprocess.run([executable_path], capture_output=True, text=True)
+        # Run the "./le" command in the "build" directory
+        result = subprocess.run([executable], capture_output=True, text=True, cwd=executable_path)
         
         if result.returncode != 0:
             raise HTTPException(status_code=500, detail=f"Execution failed: {result.stderr}")
         
         # Return the output of the executable
         return {"output": result.stdout}
+    
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Error executing the program: {str(e)}")
 
-@app.get("/download-image/{image_name}", include_in_schema=True)
+@app.get("/download-image/{image_name}",  tags=["Re-entry events and Impact Location Prediction"], include_in_schema=True)
 async def download_image(image_name: str):
     try:
         return FileResponse(image_name)
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
-@app.get("/check_AMC_progress/", include_in_schema=True)
+@app.get("/check_AMC_progress/", include_in_schema=False)
 async def check_progress():
     try:
         with open('amc_progress.log', 'r') as file:
