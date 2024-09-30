@@ -66,12 +66,12 @@ int main() {
         outfile << "**************************************" << "\n";
     }
     else{
-        std::cout << "---- Re-entry not Detected. Please input a re-entry TLE ----" << std::endl;
-        outfile << "********************************************************************" << "\n";
-        outfile << "*                                                                  *" << "\n";
-        outfile << "*        Re-entry not Detected. Please input a re-entry TLE        *" << "\n";
-        outfile << "*                                                                  *" << "\n";
-        outfile << "********************************************************************" << "\n";
+        std::cout << "---- Re-entry not Detected. Please input a valid re-entry TLE ----" << std::endl;
+        outfile << "**************************************************************************" << "\n";
+        outfile << "*                                                                        *" << "\n";
+        outfile << "*        Re-entry not Detected. Please input a valid re-entry TLE        *" << "\n";
+        outfile << "*                                                                        *" << "\n";
+        outfile << "**************************************************************************" << "\n";
     }
 
     outfile.close();
