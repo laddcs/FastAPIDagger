@@ -25,11 +25,12 @@ namespace ublas = boost::numeric::ublas;
 //     return -(0.5) * rho * B * v * v_vec;
 // }
 
+
 // Function to compute gravitational perturbations
 ublas::vector<double> gravitational_perturbations(double mu, double r_bar, const ublas::vector<double> &r) {
     ublas::vector<double> aJ_sum(3);
     aJ_sum.clear();
-    double Re = 6378.14;
+    double Re = 6378.0000014;
     double J2 = 0.001082;  // J2 value
     double J3 = -2.33936e-3 * J2;  // J3 value
     double J4 = -1.49601e-3 * J2;  // J4 value
@@ -87,6 +88,8 @@ ublas::vector<double> gravitational_perturbations(double mu, double r_bar, const
     // Summing up all perturbation accelerations
     aJ_sum = aJ2 + aJ3 + aJ4 + aJ5 + aJ6;
     // aJ_sum = aJ2;
+
+    // std::cout << "aJ_sum: " << aJ_sum << "\n";
 
     return aJ_sum;
 }

@@ -5,8 +5,8 @@ python-multipart
 #numpy==1.24.4
 pandas
 #skyfield
-#seaborn
-#alphashape
+seaborn
+alphashape
 #h5py
 #sgp4
 #ephem
@@ -14,14 +14,14 @@ pandas
 #poliastro
 #numbalsoda
 #numba
-asyncio
+#asyncio
 python-jose
 sqlalchemy
 pyodbc
 passlib[bcrypt]
 python-dotenv
 #torch==2.0.1
-#scipy==1.10.1
+scipy==1.10.1
 #torchvision==0.15.2
 scikit-learn
 # These 3 commented out dependencies are required but it takes forever to build the image when including them in this file. 

@@ -25,8 +25,11 @@
 #include "AMC_Sub_functions.h"
 #include "QoI_Functions.h"
 #include "Propagator.h"
+#include "Plotting.h"
 
 
+// #include <pybind11/embed.h> // For embedding the interpreter
+#include <Python.h>
 
 
 
@@ -40,6 +43,51 @@ using namespace COORDINATESYSTEM;
 #define _USE_MATH_DEFINES
 #define M_PI 3.14159265358979323846  /* M_PI */
 
+
+
+
+
+// // Helper function to convert a 2D vector to a Python list
+// PyObject* vector_to_pylist(const std::vector<std::vector<double>>& coords) {
+//     PyObject* pyList = PyList_New(coords.size());
+//     for (size_t i = 0; i < coords.size(); ++i) {
+//         PyObject* subList = PyList_New(3);
+//         for (size_t j = 0; j < coords[i].size(); ++j) {
+//             PyList_SetItem(subList, j, PyFloat_FromDouble(coords[i][j]));
+//         }
+//         PyList_SetItem(pyList, i, subList);
+//     }
+//     return pyList;
+// }
+
+
+PyObject* matrix_to_pylist(const boost::numeric::ublas::matrix<double>& mat) {
+    // Create a new Python list
+    PyObject* py_list = PyList_New(mat.size1());  // Create an outer list for rows
+    
+    // Check if the list was created successfully
+    if (!py_list) {
+        return nullptr;  // Return nullptr on failure
+    }
+    
+    // Fill the Python list with rows from the boost matrix
+    for (std::size_t i = 0; i < mat.size1(); ++i) {
+        PyObject* py_row = PyList_New(mat.size2());  // Create a new list for the row
+        if (!py_row) {
+            Py_DECREF(py_list);  // Clean up previously allocated memory
+            return nullptr;  // Return nullptr on failure
+        }
+        
+        for (std::size_t j = 0; j < mat.size2(); ++j) {
+            PyObject* py_value = PyFloat_FromDouble(mat(i, j));  // Convert to Python float
+            PyList_SetItem(py_row, j, py_value);  // Set item (steals reference)
+        }
+        
+        PyList_SetItem(py_list, i, py_row);  // Set the row in the outer list (steals reference)
+    }
+    
+    return py_list;  // Return the populated list
+}
 
 
 
@@ -131,6 +179,8 @@ void AMC_Core_function
 
     // jday_SGP4(year, mon, day, hr, minute, sec, jd, jdFrac);
     double jd, jdFrac;
+
+    std::cout << "par.year: " << par.year << std::endl;
     SGP4Funcs::jday_SGP4(par.year, par.month, par.day, par.hour, par.minute, par.seconds, jd, jdFrac);
 
     std::cout << "jd: " << jd << std::endl;
@@ -139,19 +189,6 @@ void AMC_Core_function
     ublas::vector<double> jd_vec(par.time_vector_len);
     jd_vec(0) = jd + jdFrac;
 
-
-    // struct MonteCarloSample {
-    //     ublas::matrix<double> Initial_Sample;
-    //     ublas::matrix<double> Initial_Ensamble;
-    //     ublas::matrix<double> Propagated_Particles;
-    //     ublas::vector<double> QoI;
-    //     ublas::matrix<double> Old_Sam_U;
-    //     ublas::vector<double> Discrepency;
-    //     // double Discrepency = 0;
-    //     // double Part_1 = 0;
-    //     // double Part_2 = 0;
-    //     double Accuracy = 0;
-    // };
 
     std::vector<MonteCarloSample> Monte_Carlo_Sample(par.time_vector_len);
 
@@ -221,6 +258,135 @@ void AMC_Core_function
 
     // std::chrono::steady_clock::time_point begin1 = std::chrono::steady_clock::now();
 
+    std::ofstream outfile("output.txt");
+
+
+    //---------------------------Obtain_Space_Weather_Data_for_Density--------------------------------//
+
+
+
+    FILE *infile;
+    // std::string infilename;
+    double jdspwstart, jdspwstartFrac;
+
+    std::vector<spwdata> spwarr;
+    char longstr[170];
+    char str[9], blk[27];
+    long int numrecsobs, numrecspred, i, year, mon, day;
+    int filelen = 170;
+    double jdd, jddFrac;
+
+    spwarr.resize(spwsize);
+
+
+    infile = fopen("../SW-Last5Years.txt", "r");
+
+    // find beginning of data
+    i = 0;
+    do{
+        fgets(longstr, filelen, infile);
+        strncpy(str, &longstr[13], 6);
+        str[6] = '\0';
+        i = i + 1;
+    } 
+    while ((strncmp(str, "POINTS", 6) != 0) && (feof(infile) == 0));
+
+            // ---- read number of data points
+ 
+    sscanf(longstr, "%19c %5i ", blk, &numrecsobs);
+
+    std::cout << "numrecsobs-----2: " << numrecsobs << "\n";
+
+
+    // ---- find epoch date
+    fgets(longstr, filelen, infile);
+    fgets(longstr, filelen, infile);
+
+    sscanf(longstr, "%4i %3i %3i ", &year, &mon, &day);
+
+    ASTROFUNCTIONS::jday(year, mon, day, 0, 0, 0.0, jdspwstart, jdspwstartFrac);
+    ASTROFUNCTIONS::jday(year, mon, day, 0, 0, 0.0, jdspwstart, jdspwstartFrac);
+    std::cout << "jdspwstart: " << jdspwstart << "\n";
+    jdspwstart = jdspwstart;
+
+    i = 0;
+
+    sscanf(longstr, "%4i %3d %3d %5i %3i %3i %3i %3i %3i %3i %3i %3i %3i %4i %4i %4i %4i %4i %4i %4i %4i %4i %4i %4lf %2i %4i %6lf %2i %7lf %6lf %6lf %6lf %6lf \n",
+        &spwarr[i].year, &spwarr[i].mon, &spwarr[i].day, &spwarr[i].bsrn, &spwarr[i].nd,
+        &spwarr[i].kparr[0], &spwarr[i].kparr[1], &spwarr[i].kparr[2], &spwarr[i].kparr[3],
+        &spwarr[i].kparr[4], &spwarr[i].kparr[5], &spwarr[i].kparr[6], &spwarr[i].kparr[7], &spwarr[i].sumkp,
+        &spwarr[i].aparr[0], &spwarr[i].aparr[1], &spwarr[i].aparr[2], &spwarr[i].aparr[3],
+        &spwarr[i].aparr[4], &spwarr[i].aparr[5], &spwarr[i].aparr[6], &spwarr[i].aparr[7], &spwarr[i].avgap,
+        &spwarr[i].cp, &spwarr[i].c9, &spwarr[i].isn, &spwarr[i].adjf10, &spwarr[i].q,
+        &spwarr[i].adjctrf81, &spwarr[i].adjlstf81, &spwarr[i].obsf10, &spwarr[i].obsctrf81, &spwarr[i].obslstf81);
+
+    ASTROFUNCTIONS::jday(spwarr[i].year, spwarr[i].mon, spwarr[i].day, 0, 0, 0.0, jdd, jddFrac);
+    spwarr[i].mjd = int(jdd + jddFrac - 2400000.5);
+
+    for (i = 1; i <= numrecsobs - 1; i++)
+    {
+        fgets(longstr, filelen, infile);
+
+        sscanf(longstr, "%4i %3d %3d %5i %3i %3i %3i %3i %3i %3i %3i %3i %3i %4i %4i %4i %4i %4i %4i %4i %4i %4i %4i %4lf %2i %4i %6lf %2i %7lf %6lf %6lf %6lf %6lf \n",
+            &spwarr[i].year, &spwarr[i].mon, &spwarr[i].day, &spwarr[i].bsrn, &spwarr[i].nd,
+            &spwarr[i].kparr[0], &spwarr[i].kparr[1], &spwarr[i].kparr[2], &spwarr[i].kparr[3],
+            &spwarr[i].kparr[4], &spwarr[i].kparr[5], &spwarr[i].kparr[6], &spwarr[i].kparr[7], &spwarr[i].sumkp,
+            &spwarr[i].aparr[0], &spwarr[i].aparr[1], &spwarr[i].aparr[2], &spwarr[i].aparr[3],
+            &spwarr[i].aparr[4], &spwarr[i].aparr[5], &spwarr[i].aparr[6], &spwarr[i].aparr[7], &spwarr[i].avgap,
+            &spwarr[i].cp, &spwarr[i].c9, &spwarr[i].isn, &spwarr[i].adjf10, &spwarr[i].q,
+            &spwarr[i].adjctrf81, &spwarr[i].adjlstf81, &spwarr[i].obsf10, &spwarr[i].obsctrf81, &spwarr[i].obslstf81);
+            // std::cout << "&spwarr[i].year: " << spwarr[i].year << ", i: " << i <<  "\n";
+            // std::cout << "&spwarr[i].year: " << spwarr[i].year  << ", spwarr[i].mon: " << spwarr[i].mon  << ", spwarr[i].day: " << spwarr[i].day << ", i: " << i << "\n";
+
+        ASTROFUNCTIONS::jday(spwarr[i].year, spwarr[i].mon, spwarr[i].day, 0, 0, 0.0, jdd, jddFrac);
+        spwarr[i].mjd = int(jdd + jddFrac - 2400000.5);
+    }
+
+    fgets(longstr, filelen, infile);
+    fgets(longstr, filelen, infile);
+    fgets(longstr, filelen, infile);
+
+
+    sscanf(longstr, "%26c %5i ", blk, &numrecspred);
+    fgets(longstr, filelen, infile);
+//		fgets(longstr, filelen, infile);
+
+    // ---- process predicted records
+    std::cout << "----------predicted---------- " << "\n";
+    for (i = numrecsobs; i <= numrecsobs + numrecspred-1; i++)
+    {
+        fgets(longstr, filelen, infile);
+        // use d format for integers with leading 0's
+
+        sscanf(longstr, "%4i %3d %3d %5i %3i %3i %3i %3i %3i %3i %3i %3i %3i %4i %4i %4i %4i %4i %4i %4i %4i %4i %4i %4lf %2i %4i %6lf %2i %7lf %6lf %6lf %6lf %6lf \n",
+            &spwarr[i].year, &spwarr[i].mon, &spwarr[i].day, &spwarr[i].bsrn, &spwarr[i].nd,
+            &spwarr[i].kparr[0], &spwarr[i].kparr[1], &spwarr[i].kparr[2], &spwarr[i].kparr[3],
+            &spwarr[i].kparr[4], &spwarr[i].kparr[5], &spwarr[i].kparr[6], &spwarr[i].kparr[7], &spwarr[i].sumkp,
+            &spwarr[i].aparr[0], &spwarr[i].aparr[1], &spwarr[i].aparr[2], &spwarr[i].aparr[3],
+            &spwarr[i].aparr[4], &spwarr[i].aparr[5], &spwarr[i].aparr[6], &spwarr[i].aparr[7], &spwarr[i].avgap,
+            &spwarr[i].cp, &spwarr[i].c9, &spwarr[i].isn, &spwarr[i].adjf10, &spwarr[i].q,
+            &spwarr[i].adjctrf81, &spwarr[i].adjlstf81, &spwarr[i].obsf10, &spwarr[i].obsctrf81, &spwarr[i].obslstf81);
+            // std::cout << "&spwarr[i].year-------: " << spwarr[i].year  << ", spwarr[i].mon: " << spwarr[i].mon  << ", spwarr[i].day: " << spwarr[i].day << ", i: " << i << "\n";
+
+        ASTROFUNCTIONS::jday(spwarr[i].year, spwarr[i].mon, spwarr[i].day, 0, 0, 0.0, jdd, jddFrac);
+        spwarr[i].mjd = int(jdd + jddFrac - 2400000.5);
+    }
+
+    std::cout << "Size 1: " << spwarr.size() << ", i: " << i << "\n";
+    int space_weather_arr_len = i;
+
+    // std::cout << "Size 2: " <<  << "\n";
+
+    fclose(infile);
+
+
+    //------------------------------------------------------------------------------------------------//
+    //------------------------------------------------------------------------------------------------//
+
+    bool re_entry_impact = false;
+    ublas::matrix<double> re_entry_ecef(0, 3);
+    ublas::vector<double> re_entry_ecef_time(0);
+
     double Init_Time, Fin_Time;
 
     for (size_t Current_time_index = 0; Current_time_index < par.time_vector_len; ++Current_time_index) {
@@ -244,6 +410,8 @@ void AMC_Core_function
 
 
                 // --------------------------------------------- //
+
+                std::cout << "Current_time_index: " << Current_time_index << "\n";
         
 
                 Monte_Carlo_Sample[Current_time_index].Discrepency = Monte_Carlo_Sample[Current_time_index - 1].Discrepency; 
@@ -267,8 +435,40 @@ void AMC_Core_function
 // std::cout << "------------: " << '\n';
                 // Propagator_param odeint_output = Propagator_sundials_parallel(Init_Time, Fin_Time, Monte_Carlo_Sample[Current_time_index - 1].Propagated_Particles, par.atol, par.rtol, rand_int, jd_vec(Current_time_index));
 
-                Propagator_param odeint_output = Propagator_sundials_parallel_adaptive(Init_Time, Fin_Time, Monte_Carlo_Sample[Current_time_index - 1].Propagated_Particles, par.atol, par.rtol, rand_int, jd_vec(Current_time_index));
+                // Propagator_param odeint_output = Propagator_sundials_parallel_adaptive(Init_Time, Fin_Time, Monte_Carlo_Sample[Current_time_index - 1].Propagated_Particles, 
+                //                                                                          par.atol, par.rtol, rand_int, jd_vec(Current_time_index), re_entry_impact);
+
+                Propagator_param odeint_output = Propagator_sundials_parallel_adaptive(Init_Time, Fin_Time, Monte_Carlo_Sample[Current_time_index - 1].Propagated_Particles, 
+                                                                                         par.atol, par.rtol, rand_int, jd_vec(Current_time_index));
                 
+                for (const auto& row : odeint_output.generate2DArray) {
+                    for (const auto& elem : row) {
+                        outfile << elem << ", ";
+                    }
+                    outfile << "\n";
+                }
+
+                // std::cout << " ---- deint_output.re_entry_points.size1() ------------ " << odeint_output.re_entry_points.size1() << std::endl;
+
+                if(odeint_output.re_entry_points.size1() > 0.5*par.Initial_Ensemble_size){
+                    re_entry_impact = true;
+
+                    re_entry_ecef.resize(odeint_output.re_entry_points.size1(), 3, true);
+                    re_entry_ecef_time.resize(odeint_output.re_entry_points.size1(), true);
+                    for (size_t j = 0; j < odeint_output.re_entry_points.size1(); j++)
+                    {
+                        re_entry_ecef_time(j) = odeint_output.re_entry_points(j,0);
+                        re_entry_ecef(j, 0) = odeint_output.re_entry_points(j,1); 
+                        re_entry_ecef(j, 1) = odeint_output.re_entry_points(j,2); 
+                        re_entry_ecef(j, 2) = odeint_output.re_entry_points(j,3); 
+                        // std::cout << j << ",  ---- " << odeint_output.re_entry_points(j,0) << ", " << odeint_output.re_entry_points(j,1) << ", " << odeint_output.re_entry_points(j,2) << ", " << odeint_output.re_entry_points(j,3) << std::endl;
+                    }
+                    break;
+                }
+                
+
+
+                // std::cout << "Current_time_index: " << Current_time_index << "\n";
 
                 // odeint_output_mat = ublas::zero_matrix<double>(Initial_Ensamble.size1(), Initial_Ensamble.size2());
                 // odeint_output_mat = Monte_Carlo_Sample[Current_time_index].Propagated_Particles;
@@ -314,9 +514,9 @@ void AMC_Core_function
 
                 //------------------------------
                 ublas::vector<double> discrep_i(3); 
-                discrep_i(0) = Monte_Carlo_Sample[Current_time_index - 1].Discrepency(0)+10;
-                discrep_i(1) = Monte_Carlo_Sample[Current_time_index - 1].Discrepency(1)+10;
-                discrep_i(2) = Monte_Carlo_Sample[Current_time_index - 1].Discrepency(2)+10;
+                discrep_i(0) = Monte_Carlo_Sample[Current_time_index - 1].Discrepency(0);
+                discrep_i(1) = Monte_Carlo_Sample[Current_time_index - 1].Discrepency(1);
+                discrep_i(2) = Monte_Carlo_Sample[Current_time_index - 1].Discrepency(2);
                 Monte_Carlo_Sample[Current_time_index].Discrepency = discrep_i;
             }
 
@@ -325,18 +525,78 @@ void AMC_Core_function
 
 
     }
+    outfile.close();
+
+    if(re_entry_impact){
+        std::cout << " Re-entry Detected " << std::endl;
+        // ublas::matrix<double> re_entry_lat_lon = ASTROFUNCTIONS::ecef_to_geodetic(re_entry_ecef);
+
+        // PlotData::plot_lat_lon_confidence(re_entry_ecef);
+
+        // Initialize the Python interpreter
+    Py_Initialize();
+
+        PyRun_SimpleString("import sys; sys.path.append('../')"); // Adjust the path as necessary
+
+
+    // Import the Python module
+    PyObject* pName = PyUnicode_DecodeFSDefault("python_plotting");
+    PyObject* pModule = PyImport_Import(pName);
+    Py_DECREF(pName);
+
+    if (pModule != nullptr) {
+        // Get the function from the module
+        PyObject* pFunc = PyObject_GetAttrString(pModule, "plot_lat_lon_confidence");
+
+        // Check if the function is callable
+        if (pFunc && PyCallable_Check(pFunc)) {
+            // Convert the C++ vector to a Python list
+            PyObject* pArgs = PyTuple_New(1);
+            PyObject* py_ecef_coords = matrix_to_pylist(re_entry_ecef);
+            PyTuple_SetItem(pArgs, 0, py_ecef_coords);
+
+            // Call the Python function
+            PyObject* pValue = PyObject_CallObject(pFunc, pArgs);
+
+            Py_DECREF(pArgs);
+            if (pValue != nullptr) {
+                Py_DECREF(pValue);
+            } else {
+                PyErr_Print();
+                std::cerr << "Error calling the Python function." << std::endl;
+            }
+        } else {
+            PyErr_Print();
+            std::cerr << "Cannot find function 'plot_lat_lon_confidence'" << std::endl;
+        }
+
+        Py_XDECREF(pFunc);
+        Py_DECREF(pModule);
+    } else {
+        PyErr_Print();
+        std::cerr << "Failed to load 'python_plotting'" << std::endl;
+    }
+
+    // Finalize the Python interpreter
+    Py_Finalize();
+
+
+
+
+
+        // std::cout << " --------re_entry_lat_lon SIZE--------- " << re_entry_lat_lon.size1() << std::endl;
+
+        // for (size_t j = 0; j < re_entry_lat_lon.size1(); j++)
+        // {
+            
+        //     std::cout << j << ",  ---- " << re_entry_lat_lon(j,0) << ", " << re_entry_lat_lon(j,1) << std::endl;
+        // }
+    }
     std::cout << " ----------------- " << std::endl;
 
     std::chrono::steady_clock::time_point end1 = std::chrono::steady_clock::now();
 
     std::cout << "Time difference = " << std::chrono::duration_cast<std::chrono::microseconds>(end1 - begin1).count()/1e6 << " sec" << std::endl;
-
-
-    // for (int time_index = 0; time_index < par.time_vector_len; ++time_index) 
-    // {
-    //     std::cout << Monte_Carlo_Sample[time_index].Discrepency(0) << " " << Monte_Carlo_Sample[time_index].Discrepency(1) << " " << Monte_Carlo_Sample[time_index].Discrepency(2) << std::endl;
-    // }
-
 
 
 }

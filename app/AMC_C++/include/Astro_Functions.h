@@ -14,6 +14,11 @@
 #include <cmath>
 #include <fstream>
 #include <unordered_map>
+#include <boost/numeric/ublas/matrix.hpp>
+
+
+namespace ublas = boost::numeric::ublas;
+
 
 
 #define GRAVITATIONAL_CONSTANTm 3.986004415e14        // m^3/s^2 stk uses .4415
@@ -39,6 +44,15 @@ typedef struct iau80data
 	int    iar80[107][6];
 	double rar80[107][5];
 } iau80data;
+
+typedef struct spwdata
+  {
+       double adjf10,  adjctrf81, adjlstf81, obsf10,   obsctrf81, obslstf81, cp;
+       int    year,    mon,       day,       mjd,      bsrn,     nd,        avgap,     c9,
+              isn,     q,         aparr[8],  kparr[8], sumkp;
+  } spwdata;
+
+const int spwsize = 25000;
 
 
 
@@ -110,12 +124,12 @@ namespace ASTROFUNCTIONS
 		std::vector< std::vector<double> > &st
 	);
 
-	double  gstime
+	double gstime
 	(
 		double jdut1
 	);
 
-	void    lstime
+	void lstime
 	(
 		double lon, double jdut1, double& lst, double& gst
 	);
@@ -181,10 +195,30 @@ namespace ASTROFUNCTIONS
 		double xp, double yp, double ttt, eOpt opt, std::vector< std::vector<double> > &pm
 	);
 
+	ublas::matrix<double> ecef_to_geodetic
+	(
+		const ublas::matrix<double>& ecef_coords_km
+	);
+
 	void framebias
 	(
 		char opt,
 		double& term1, double& term2, double& term3, std::vector< std::vector<double> > &fb
+	);
+
+	void jday
+	(
+		int year, int mon, int day, int hr, int minute, double sec,
+		double& jd, double& jdFrac
+	);
+
+	void readspw
+	(
+		std::vector<spwdata> &spwarr,
+		// std::string infilename,
+		// char* infilename,
+		double& jdspwstart, double& jdspwstartFrac
+		// int& arr_len
 	);
 
 	// void eci_ecef

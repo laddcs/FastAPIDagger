@@ -20,8 +20,7 @@ RUN apt-get update && apt-get install -y \
     unixodbc-dev \
     libboost-all-dev \ 
     cmake \
-    build-essential \
-    libtbb-dev
+    build-essential
 
 
 # Add Microsoft repository and install msodbcsql18 driver
@@ -49,6 +48,7 @@ RUN wget https://github.com/Kitware/CMake/releases/download/v3.27.5/cmake-3.27.5
    
 RUN add-apt-repository ppa:ubuntu-toolchain-r/test -y \
     && apt-get update
+#
     
 RUN apt-get install -y gcc-13 g++-13
 
@@ -63,7 +63,16 @@ RUN wget https://boostorg.jfrog.io/artifactory/main/release/1.82.0/source/boost_
     && ./bootstrap.sh --prefix=/usr/local \
     && ./b2 -j$(nproc) install
 
+# Install oneTBB from source (latest)
+RUN git clone https://github.com/oneapi-src/oneTBB.git \
+    && cd oneTBB \
+    && mkdir build && cd build \
+    && cmake .. \
+    && make -j$(nproc) \
+    && make install
+
 # Install SUNDIALS from source (latest)
+
 RUN wget https://github.com/LLNL/sundials/releases/download/v7.1.1/sundials-7.1.1.tar.gz \
     && tar xzvf sundials-7.1.1.tar.gz \
     && cd sundials-7.1.1 \

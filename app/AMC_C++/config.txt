@@ -1,5 +1,5 @@
 # Integer variable for some threshold
-INII_ENSEMBLE_SIZE=10
+INII_ENSEMBLE_SIZE=2000
 NUMBER_BOOTSTRAP_RESAMPLE=100
 ACCURACY_CHECK_FREQUENCY=1
 ACCURACY_PERCENT_BOUND=1e18
@@ -8,16 +8,16 @@ ACCURACY_LOWER_BOUND=0.0
 #  
 #---Time variables---
 Initial_Time = 0
-Final_Time = 20
-Number_Time_Steps = 10 
+Final_Time = 2600
+Number_Time_Steps = 100
 # --
 # --
-cover_rv_rx = 0.1
-cover_rv_ry = 0.1
-cover_rv_rz = 0.1
-cover_rv_vx = 0.000005
-cover_rv_vy = 0.000005
-cover_rv_vz = 0.000005
+cover_rv_rx = 0.4
+cover_rv_ry = 0.4
+cover_rv_rz = 0.4
+cover_rv_vx = 0.0005
+cover_rv_vy = 0.0005
+cover_rv_vz = 0.0005
 # --- 
 atol = 1e-16
 rtol = 1e-15
