@@ -66,7 +66,7 @@ namespace COORDINATESYSTEM
             std::string longstr1 = "";
             std::string longstr2 = "";
 
-            std::ifstream myfile("../gmv.txt");
+            std::ifstream myfile("../input_tle.txt");
             std::vector<std::string> mylines;
             std::string line;
 

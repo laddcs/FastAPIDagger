@@ -489,15 +489,15 @@ def plot_lat_lon_confidence(ecef_coords_km, hist_flag=0, hist_bins=10, alpha=0.0
         if k == -1:
             col = 'k'  # Black used for outlier.
             sns.scatterplot(x=xy[:, 0], y=xy[:, 1], s=7, color=col, label='Outliers')
-            cluster_hull = calculate_convex_hull(xy)
-            for simplex in cluster_hull.simplices:
-                ax.plot(xy[simplex, 0], xy[simplex, 1], '-', color=col)
+            # cluster_hull = calculate_convex_hull(xy)
+            # for simplex in cluster_hull.simplices:
+            #     ax.plot(xy[simplex, 0], xy[simplex, 1], '-', color=col)
         if k != -1:
             sns.scatterplot(x=xy[:, 0], y=xy[:, 1], s=7, color=col, label=f'Cluster {k+1}')
-            cluster_hull = calculate_convex_hull(xy)
-            save_attributes[f'Boundary Cluster {k+1}'] = lon_lat_matrix[cluster_hull.vertices, :]
-            for simplex in cluster_hull.simplices:
-                ax.plot(xy[simplex, 0], xy[simplex, 1], '-', color=col)
+            # cluster_hull = calculate_convex_hull(xy)
+            # save_attributes[f'Boundary Cluster {k+1}'] = lon_lat_matrix[cluster_hull.vertices, :]
+            # for simplex in cluster_hull.simplices:
+            #     ax.plot(xy[simplex, 0], xy[simplex, 1], '-', color=col)
 
 
 
