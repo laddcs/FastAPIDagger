@@ -293,7 +293,7 @@ async def create_tle_file(line1: str = Form(...), line2: str = Form(...)):
     ```
     """
 
-    directory_path = "app/AMC_numba/Python_Translation_orbital"
+    directory_path = "app/AMC_numba_4odeint/Python_Translation_orbital"
     os.makedirs(directory_path, exist_ok=True)
 
     # Define the path to save the file
@@ -335,8 +335,8 @@ async def runamc(background_tasks: BackgroundTasks):
     """
     ## Test
     """
-    tle_file_path = "app/AMC_numba/Python_Translation_orbital/tle_input.txt"
-    script_path = "app/AMC_numba/Parameter_Definition_orbital.py"
+    tle_file_path = "app/AMC_numba_4odeint/Python_Translation_orbital/tle_input.txt"
+    script_path = "app/AMC_numba_4odeint/Parameter_Definition_orbital.py"
     
     # Read TLE file and split into pairs of lines
     try:
@@ -353,7 +353,7 @@ async def runamc(background_tasks: BackgroundTasks):
         tle_file = ""
         for tle1, tle2 in tle_pairs:
             timestamp = datetime.now().strftime("%Y%m%d%H%M%S%f")
-            tle_file = f"app/AMC_numba/Python_Translation_orbital/tle_{timestamp}.txt"
+            tle_file = f"app/AMC_numba_4odeint/Python_Translation_orbital/tle_{timestamp}.txt"
             print(tle_file)
             with open(tle_file, "w") as tle:
                 tle.write(tle1)
@@ -403,21 +403,23 @@ async def runamc(background_tasks: BackgroundTasks):
     
 @app.post("/runCPP/", tags=["Re-entry events and Impact Location Prediction"], include_in_schema=True)
 async def runcpp():
-    executable_path = os.path.join("app", "AMC_C++", "AMC_run", "le")
-    
+    executable_path = os.path.join("app", "AMC_C++", "build")
+    executable = "./AMC_run"
+
     # Ensure the executable exists
-    if not os.path.exists(executable_path):
-        raise HTTPException(status_code=500, detail="Executable not found")
+    if not os.path.exists(os.path.join(executable_path, "AMC_run")):
+        return JSONResponse(status_code=500, content={"detail": f"Executable not found: {executable_path}"})
 
     try:
-        # Run the executable with input_param as an argument
-        result = subprocess.run([executable_path], capture_output=True, text=True)
+        # Run the "./le" command in the "build" directory
+        result = subprocess.run([executable], capture_output=True, text=True, cwd=executable_path)
         
         if result.returncode != 0:
             raise HTTPException(status_code=500, detail=f"Execution failed: {result.stderr}")
         
         # Return the output of the executable
         return {"output": result.stdout}
+    
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Error executing the program: {str(e)}")
 
