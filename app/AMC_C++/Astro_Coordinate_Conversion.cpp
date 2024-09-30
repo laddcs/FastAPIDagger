@@ -148,6 +148,7 @@ namespace COORDINATESYSTEM
             std::cout << "reci_vector: " << r_eci[0] << " " << r_eci[1] << " " << r_eci[2] << std::endl;
             std::cout << "veci_vector: " << v_eci[0] << " " << v_eci[1] << " " << v_eci[2] << std::endl;
 
+            std::cout << "satrec.epochyr--: " <<  satrec.epochyr << std::endl;
             if (satrec.epochyr < 57)
 			    year_r = satrec.epochyr + 2000;
 		    else

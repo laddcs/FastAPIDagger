@@ -5,7 +5,9 @@
 #include <iostream>
 #include <vector>
 #include <unordered_map>
-
+#include <cstdio>
+#include<stdlib.h>
+#include<stdio.h>
 
 
 using namespace MatrixLib;
@@ -801,6 +803,67 @@ namespace ASTROFUNCTIONS
 
 
 
+	/* -----------------------------------------------------------------------------
+	*
+	*                           function ECEF to Lat-Lon
+	* 
+	* --------------------------------------------------------------------------- */
+
+
+
+	ublas::matrix<double> ecef_to_geodetic(const ublas::matrix<double>& ecef_coords_km) {
+    const double semi_major_axis_km = 6378.137;      // Earth's semi-major axis in km
+    const double semi_minor_axis_km = 6356.752314245; // Earth's semi-minor axis in km
+
+    // Flattening and eccentricities
+    double flattening = (semi_major_axis_km - semi_minor_axis_km) / semi_major_axis_km;
+    double eccentricity_squared = flattening * (2 - flattening);
+    double second_eccentricity_squared = eccentricity_squared / (1.0 - eccentricity_squared);
+
+    // Result matrix to store latitude, longitude, and height
+    ublas::matrix<double> geodetic_coords_km(ecef_coords_km.size1(), 3);
+
+    for (size_t i = 0; i < ecef_coords_km.size1(); ++i) {
+        double ecef_x_km = ecef_coords_km(i, 0);
+        double ecef_y_km = ecef_coords_km(i, 1);
+        double ecef_z_km = ecef_coords_km(i, 2);
+
+        // Compute p and theta
+        double p_km = std::sqrt(ecef_x_km * ecef_x_km + ecef_y_km * ecef_y_km);
+        double theta = std::atan2(ecef_z_km * semi_major_axis_km, p_km * semi_minor_axis_km);
+
+        // Compute sin(theta) and cos(theta) and their cubes
+        double sin_theta = std::sin(theta);
+        double cos_theta = std::cos(theta);
+        double sin_theta_cubed = sin_theta * sin_theta * sin_theta;
+        double cos_theta_cubed = cos_theta * cos_theta * cos_theta;
+
+        // Latitude calculation
+        double latitude = std::atan2(ecef_z_km + second_eccentricity_squared * semi_minor_axis_km * sin_theta_cubed,
+                                     p_km - eccentricity_squared * semi_major_axis_km * cos_theta_cubed);
+
+        // Longitude calculation
+        double longitude = std::atan2(ecef_y_km, ecef_x_km);
+
+        // Height calculation
+        double v_km = semi_major_axis_km / std::sqrt(1.0 - eccentricity_squared * std::pow(std::sin(latitude), 2));
+        double height_km = (p_km / std::cos(latitude)) - v_km;
+
+        // Convert latitude and longitude to degrees
+        double lat_degrees = latitude * (180.0 / M_PI);
+        double lon_degrees = longitude * (180.0 / M_PI);
+
+        // Store the result (latitude, longitude, height) in the geodetic coordinates matrix
+        geodetic_coords_km(i, 0) = lat_degrees;
+        geodetic_coords_km(i, 1) = lon_degrees;
+        geodetic_coords_km(i, 2) = height_km;
+    }
+
+    return geodetic_coords_km;
+}
+
+
+
 /* ----------------------------------------------------------------------------
 *
 *                           function teme_ecef
@@ -987,6 +1050,198 @@ namespace ASTROFUNCTIONS
 // 		}
 
 // 	}  //  teme_eci
+
+void jday
+(
+	int year, int mon, int day, int hr, int minute, double sec,
+	double& jd, double& jdFrac
+)
+{
+	jd = 367.0 * year -
+		floor((7 * (year + floor((mon + 9) / 12.0))) * 0.25) +
+		floor(275 * mon / 9.0) +
+		day + 1721013.5;  // use - 678987.0 to go to mjd directly
+	jdFrac = (sec + minute * 60.0 + hr * 3600.0) / 86400.0;
+
+	// check that the day and fractional day are correct
+	if (fabs(jdFrac) > 1.0)
+	{
+		double dtt = floor(jdFrac);
+		jd = jd + dtt;
+		jdFrac = jdFrac - dtt;
+	}
+
+	// - 0.5*sgn(100.0*year + mon - 190002.5) + 0.5;
+} 
+
+void readspw
+(
+	std::vector<spwdata> &spwarr,
+	// std::string infilename,
+	// char* infilename,
+	double& jdspwstart, double& jdspwstartFrac
+	// int& arr_len
+)
+	{
+		    std::cout << "arr_lesdsdsdn------: " << std::endl;
+
+	FILE *infile;
+    // std::string infilename;
+
+            char longstr[170];
+            char str[9], blk[27];
+            long int numrecsobs, numrecspred, i, year, mon, day;
+            int filelen = 170;
+            double jdd, jddFrac;
+
+            spwarr.resize(spwsize);
+
+            // ---- open files
+    #ifdef _MSC_VER
+            // infile = fopen(infilename.c_str(), "r");
+    #else
+            infile = fopen("../SW-Last5Years.txt", "r");
+    #endif
+            // find beginning of data
+            i = 0;
+            do
+            {
+                fgets(longstr, filelen, infile);
+    #ifdef _MSC_VER
+                strncpy_s(str, &longstr[13], 6);
+    #else
+                strncpy(str, &longstr[13], 6);
+    #endif
+                str[6] = '\0';
+                i = i + 1;
+            } while ((strncmp(str, "POINTS", 6) != 0) && (feof(infile) == 0));
+
+            // ---- read number of data points
+    #ifdef _MSC_VER
+            sscanf_s(longstr, "%19c %5i ", blk, 19 * sizeof(char), &numrecsobs);
+    #else
+            sscanf(longstr, "%19c %5i ", blk, &numrecsobs);
+
+            std::cout << "numrecsobs-----2: " << numrecsobs << "\n";
+    #endif
+
+            // ---- find epoch date
+            fgets(longstr, filelen, infile);
+            fgets(longstr, filelen, infile);
+    #ifdef _MSC_VER
+            sscanf_s(longstr, "%4i %3i %3i ", &year, &mon, &day);
+    #else
+            sscanf(longstr, "%4i %3i %3i ", &year, &mon, &day);
+    #endif
+            ASTROFUNCTIONS::jday(year, mon, day, 0, 0, 0.0, jdspwstart, jdspwstartFrac);
+            ASTROFUNCTIONS::jday(year, mon, day, 0, 0, 0.0, jdspwstart, jdspwstartFrac);
+            std::cout << "jdspwstart: " << jdspwstart << "\n";
+            jdspwstart = jdspwstart;
+        
+            i = 0;
+            // ---- first record is in the string above
+    #ifdef _MSC_VER
+            sscanf_s(longstr, "%4i %3d %3d %5i %3i %3i %3i %3i %3i %3i %3i %3i %3i %4i %4i %4i %4i %4i %4i %4i %4i %4i %4i %4lf %2i %4i %6lf %2i %7lf %6lf %6lf %6lf %6lf \n",
+                &spwarr[i].year, &spwarr[i].mon, &spwarr[i].day, &spwarr[i].bsrn, &spwarr[i].nd,
+                &spwarr[i].kparr[0], &spwarr[i].kparr[1], &spwarr[i].kparr[2], &spwarr[i].kparr[3],
+                &spwarr[i].kparr[4], &spwarr[i].kparr[5], &spwarr[i].kparr[6], &spwarr[i].kparr[7], &spwarr[i].sumkp,
+                &spwarr[i].aparr[0], &spwarr[i].aparr[1], &spwarr[i].aparr[2], &spwarr[i].aparr[3],
+                &spwarr[i].aparr[4], &spwarr[i].aparr[5], &spwarr[i].aparr[6], &spwarr[i].aparr[7], &spwarr[i].avgap,
+                &spwarr[i].cp, &spwarr[i].c9, &spwarr[i].isn, &spwarr[i].adjf10, &spwarr[i].q,
+                &spwarr[i].adjctrf81, &spwarr[i].adjlstf81, &spwarr[i].obsf10, &spwarr[i].obsctrf81, &spwarr[i].obslstf81);
+    #else
+            sscanf(longstr, "%4i %3d %3d %5i %3i %3i %3i %3i %3i %3i %3i %3i %3i %4i %4i %4i %4i %4i %4i %4i %4i %4i %4i %4lf %2i %4i %6lf %2i %7lf %6lf %6lf %6lf %6lf \n",
+                &spwarr[i].year, &spwarr[i].mon, &spwarr[i].day, &spwarr[i].bsrn, &spwarr[i].nd,
+                &spwarr[i].kparr[0], &spwarr[i].kparr[1], &spwarr[i].kparr[2], &spwarr[i].kparr[3],
+                &spwarr[i].kparr[4], &spwarr[i].kparr[5], &spwarr[i].kparr[6], &spwarr[i].kparr[7], &spwarr[i].sumkp,
+                &spwarr[i].aparr[0], &spwarr[i].aparr[1], &spwarr[i].aparr[2], &spwarr[i].aparr[3],
+                &spwarr[i].aparr[4], &spwarr[i].aparr[5], &spwarr[i].aparr[6], &spwarr[i].aparr[7], &spwarr[i].avgap,
+                &spwarr[i].cp, &spwarr[i].c9, &spwarr[i].isn, &spwarr[i].adjf10, &spwarr[i].q,
+                &spwarr[i].adjctrf81, &spwarr[i].adjlstf81, &spwarr[i].obsf10, &spwarr[i].obsctrf81, &spwarr[i].obslstf81);
+    #endif
+            ASTROFUNCTIONS::jday(spwarr[i].year, spwarr[i].mon, spwarr[i].day, 0, 0, 0.0, jdd, jddFrac);
+            spwarr[i].mjd = int(jdd + jddFrac - 2400000.5);
+
+            // ---- process observed records
+            for (i = 1; i <= numrecsobs - 1; i++)
+            {
+                fgets(longstr, filelen, infile);
+                // use d format for integers with leading 0's
+                // use the scanf here in case extra fields are in spw data
+    #ifdef _MSC_VER
+                sscanf_s(longstr, "%4i %3d %3d %5i %3i %3i %3i %3i %3i %3i %3i %3i %3i %4i %4i %4i %4i %4i %4i %4i %4i %4i %4i %4lf %2i %4i %6lf %2i %7lf %6lf %6lf %6lf %6lf \n",
+                    &spwarr[i].year, &spwarr[i].mon, &spwarr[i].day, &spwarr[i].bsrn, &spwarr[i].nd,
+                    &spwarr[i].kparr[0], &spwarr[i].kparr[1], &spwarr[i].kparr[2], &spwarr[i].kparr[3],
+                    &spwarr[i].kparr[4], &spwarr[i].kparr[5], &spwarr[i].kparr[6], &spwarr[i].kparr[7], &spwarr[i].sumkp,
+                    &spwarr[i].aparr[0], &spwarr[i].aparr[1], &spwarr[i].aparr[2], &spwarr[i].aparr[3],
+                    &spwarr[i].aparr[4], &spwarr[i].aparr[5], &spwarr[i].aparr[6], &spwarr[i].aparr[7], &spwarr[i].avgap,
+                    &spwarr[i].cp, &spwarr[i].c9, &spwarr[i].isn, &spwarr[i].adjf10, &spwarr[i].q,
+                    &spwarr[i].adjctrf81, &spwarr[i].adjlstf81, &spwarr[i].obsf10, &spwarr[i].obsctrf81, &spwarr[i].obslstf81);
+    #else
+                sscanf(longstr, "%4i %3d %3d %5i %3i %3i %3i %3i %3i %3i %3i %3i %3i %4i %4i %4i %4i %4i %4i %4i %4i %4i %4i %4lf %2i %4i %6lf %2i %7lf %6lf %6lf %6lf %6lf \n",
+                    &spwarr[i].year, &spwarr[i].mon, &spwarr[i].day, &spwarr[i].bsrn, &spwarr[i].nd,
+                    &spwarr[i].kparr[0], &spwarr[i].kparr[1], &spwarr[i].kparr[2], &spwarr[i].kparr[3],
+                    &spwarr[i].kparr[4], &spwarr[i].kparr[5], &spwarr[i].kparr[6], &spwarr[i].kparr[7], &spwarr[i].sumkp,
+                    &spwarr[i].aparr[0], &spwarr[i].aparr[1], &spwarr[i].aparr[2], &spwarr[i].aparr[3],
+                    &spwarr[i].aparr[4], &spwarr[i].aparr[5], &spwarr[i].aparr[6], &spwarr[i].aparr[7], &spwarr[i].avgap,
+                    &spwarr[i].cp, &spwarr[i].c9, &spwarr[i].isn, &spwarr[i].adjf10, &spwarr[i].q,
+                    &spwarr[i].adjctrf81, &spwarr[i].adjlstf81, &spwarr[i].obsf10, &spwarr[i].obsctrf81, &spwarr[i].obslstf81);
+                    // std::cout << "&spwarr[i].year: " << spwarr[i].year << ", i: " << i <<  "\n";
+                    // std::cout << "&spwarr[i].year: " << spwarr[i].year  << ", spwarr[i].mon: " << spwarr[i].mon  << ", spwarr[i].day: " << spwarr[i].day << ", i: " << i << "\n";
+
+    #endif
+                ASTROFUNCTIONS::jday(spwarr[i].year, spwarr[i].mon, spwarr[i].day, 0, 0, 0.0, jdd, jddFrac);
+                spwarr[i].mjd = int(jdd + jddFrac - 2400000.5);
+            }
+
+            fgets(longstr, filelen, infile);
+            fgets(longstr, filelen, infile);
+            fgets(longstr, filelen, infile);
+    #ifdef _MSC_VER
+            sscanf_s(longstr, "%26c %5i ", blk, 26 * sizeof(char), &numrecspred);
+    #else
+            sscanf(longstr, "%26c %5i ", blk, &numrecspred);
+    #endif
+            fgets(longstr, filelen, infile);
+    //		fgets(longstr, filelen, infile);
+
+            // ---- process predicted records
+            for (i = numrecsobs; i <= numrecsobs + numrecspred-1; i++)
+            {
+                fgets(longstr, filelen, infile);
+                // use d format for integers with leading 0's
+    #ifdef _MSC_VER
+                sscanf_s(longstr, "%4i %3d %3d %5i %3i %3i %3i %3i %3i %3i %3i %3i %3i %4i %4i %4i %4i %4i %4i %4i %4i %4i %4i %4lf %2i %4i %6lf %2i %7lf %6lf %6lf %6lf %6lf \n",
+                    &spwarr[i].year, &spwarr[i].mon, &spwarr[i].day, &spwarr[i].bsrn, &spwarr[i].nd,
+                    &spwarr[i].kparr[0], &spwarr[i].kparr[1], &spwarr[i].kparr[2], &spwarr[i].kparr[3],
+                    &spwarr[i].kparr[4], &spwarr[i].kparr[5], &spwarr[i].kparr[6], &spwarr[i].kparr[7], &spwarr[i].sumkp,
+                    &spwarr[i].aparr[0], &spwarr[i].aparr[1], &spwarr[i].aparr[2], &spwarr[i].aparr[3],
+                    &spwarr[i].aparr[4], &spwarr[i].aparr[5], &spwarr[i].aparr[6], &spwarr[i].aparr[7], &spwarr[i].avgap,
+                    &spwarr[i].cp, &spwarr[i].c9, &spwarr[i].isn, &spwarr[i].adjf10, &spwarr[i].q,
+                    &spwarr[i].adjctrf81, &spwarr[i].adjlstf81, &spwarr[i].obsf10, &spwarr[i].obsctrf81, &spwarr[i].obslstf81);
+    #else
+                sscanf(longstr, "%4i %3d %3d %5i %3i %3i %3i %3i %3i %3i %3i %3i %3i %4i %4i %4i %4i %4i %4i %4i %4i %4i %4i %4lf %2i %4i %6lf %2i %7lf %6lf %6lf %6lf %6lf \n",
+                    &spwarr[i].year, &spwarr[i].mon, &spwarr[i].day, &spwarr[i].bsrn, &spwarr[i].nd,
+                    &spwarr[i].kparr[0], &spwarr[i].kparr[1], &spwarr[i].kparr[2], &spwarr[i].kparr[3],
+                    &spwarr[i].kparr[4], &spwarr[i].kparr[5], &spwarr[i].kparr[6], &spwarr[i].kparr[7], &spwarr[i].sumkp,
+                    &spwarr[i].aparr[0], &spwarr[i].aparr[1], &spwarr[i].aparr[2], &spwarr[i].aparr[3],
+                    &spwarr[i].aparr[4], &spwarr[i].aparr[5], &spwarr[i].aparr[6], &spwarr[i].aparr[7], &spwarr[i].avgap,
+                    &spwarr[i].cp, &spwarr[i].c9, &spwarr[i].isn, &spwarr[i].adjf10, &spwarr[i].q,
+                    &spwarr[i].adjctrf81, &spwarr[i].adjlstf81, &spwarr[i].obsf10, &spwarr[i].obsctrf81, &spwarr[i].obslstf81);
+    #endif
+                ASTROFUNCTIONS::jday(spwarr[i].year, spwarr[i].mon, spwarr[i].day, 0, 0, 0.0, jdd, jddFrac);
+                spwarr[i].mjd = int(jdd + jddFrac - 2400000.5);
+            }
+
+            std::cout << "Size 1: " << spwarr.size() << ", i: " << i << "\n";
+
+            // std::cout << "Size 2: " <<  << "\n";
+
+            fclose(infile);
+
+
+
+	}  // readspw
 
 
 }

@@ -1,17 +1,17 @@
 #include <iostream>
 #include <cmath>
 #include <chrono>
-#include <cvode/cvode.h>                 
-#include <nvector/nvector_serial.h>       
-#include <sunmatrix/sunmatrix_dense.h>   
-#include <sunlinsol/sunlinsol_dense.h>    
-#include <sundials/sundials_types.h>     
-#include <sundials/sundials_math.h>      
-#include <tbb/tbb.h>                     
+#include <cvode/cvode.h>                 // Main integrator header
+#include <nvector/nvector_serial.h>       // Serial vector header
+#include <sunmatrix/sunmatrix_dense.h>    // Access to dense SUNMatrix
+#include <sunlinsol/sunlinsol_dense.h>    // Access to dense SUNLinearSolver
+#include <sundials/sundials_types.h>      // Definition of realtype
+#include <sundials/sundials_math.h>       // SUNDIALS mathematical functions
+#include <tbb/tbb.h>                      // TBB header
 #include <sundials/sundials_core.hpp>
 
-#include <sunnonlinsol/sunnonlinsol_newton.h> 
-#include <sunnonlinsol/sunnonlinsol_fixedpoint.h>
+#include <sunnonlinsol/sunnonlinsol_newton.h>  // Nonlinear solver: Newton
+#include <sunnonlinsol/sunnonlinsol_fixedpoint.h>  // Nonlinear solver: Fixed-point
 
 #include "Astro_Functions.h"
 #include "Propagator.h"
@@ -20,13 +20,19 @@
 #include "MatrixOperations.h"
 #include <boost/numeric/ublas/matrix.hpp>
 #include <boost/numeric/ublas/matrix_proxy.hpp>
+#include <mutex>
 
+// Define a global mutex for protecting access to output.re_entry_points
+std::mutex re_entry_mutex;
 
 using namespace boost::numeric::ublas;
 
+
+// Define realtype for consistency with SUNDIALS
 typedef double sunrealtype;
 
 struct UserData {
+    // int i;  // The full matrix
     sunrealtype  dt_vec;
     std::vector<double> full_dt_vector;
     ublas::matrix<double> current_ecef_to_eci;
@@ -37,6 +43,7 @@ struct UserData {
 };
 
 struct UsrData {
+    // int i;  // The full matrix
     sunrealtype  dtc;
     ublas::matrix<double> current_ecef_to_eci;
     ublas::matrix<double> current_eci_to_ecef;
@@ -54,6 +61,15 @@ int ODE_single(sunrealtype t, N_Vector y, N_Vector ydot, void* user_data) {
     auto PM = dat->current_PM;
     auto PNS = dat->current_P_N_S;
 
+    // std::cout << " --------------ODE_single---------------------- " << std::endl; 
+    // std::cout << ecef_eci(0,0) << ", " << ecef_eci(0,1) << ", " << ecef_eci(0,2) << std::endl;
+    // std::cout << ecef_eci(1,0) << ", " << ecef_eci(1,1) << ", " << ecef_eci(1,2) << std::endl;
+    // std::cout << ecef_eci(2,0) << ", " << ecef_eci(2,1) << ", " << ecef_eci(2,2) << std::endl << std::endl;
+    // std::cout << " --------------------------------------------- " << std::endl; 
+
+
+    // std::cout << " -----ODE_single---- " << nnx << std::endl; 
+
     sunrealtype *y_data = N_VGetArrayPointer(y);
     sunrealtype *ydot_data = N_VGetArrayPointer(ydot);
 
@@ -67,6 +83,8 @@ int ODE_single(sunrealtype t, N_Vector y, N_Vector ydot, void* user_data) {
     double BC = 0.0;
     ublas::vector<double> perturbing_accelerations = Perturbations(pos_ecef[0], pos_ecef[1], pos_ecef[2], y_data[3], y_data[4], y_data[5], BC);
     vector<double> perturb_accn = prod(ecef_eci, perturbing_accelerations);
+
+    // std::cout << "perturb_accn: " << perturb_accn << "\n";
 
     const double mue = 3.986004418e5;
     ydot_data[0] = y_data[3];
@@ -83,6 +101,7 @@ int ODE_single(sunrealtype t, N_Vector y, N_Vector ydot, void* user_data) {
 // 
 int rhs_function(sunrealtype t, N_Vector y, N_Vector ydot, void* user_data) {
 
+    // UserData *data = static_cast<UserData*>(user_data);
     UsrData *data = static_cast<UsrData*>(user_data);
 
     auto nnx = data->dtc;
@@ -102,6 +121,8 @@ int rhs_function(sunrealtype t, N_Vector y, N_Vector ydot, void* user_data) {
     pos_eci(2) = y_data[2];
     vector<double> pos_ecef = prod(eci_ecef, pos_eci);
 
+
+
     double BC = 0.0;
     ublas::vector<double> perturbing_accelerations = Perturbations(pos_ecef[0], pos_ecef[1], pos_ecef[2], y_data[3], y_data[4], y_data[5], BC);
     vector<double> perturb_accn = prod(ecef_eci, perturbing_accelerations);
@@ -118,356 +139,6 @@ int rhs_function(sunrealtype t, N_Vector y, N_Vector ydot, void* user_data) {
 
     return 0;
 }
-
-// int main() {
-
-// Propagator_param Propagator_sundials(double ti, double tf, const ublas::matrix<double>& ode_in, double a_tol, double r_tol, double jdt)
-// {
-
-//     // std::chrono::steady_clock::time_point begin = std::chrono::steady_clock::now();
-
-//     Propagator_param output;
-
-//     output.ode_out = ublas::zero_matrix<double>(ode_in.size1(), ode_in.size2());
-
-//     // Problem parameters
-//     sunrealtype t0 = ti;                   // Initial time
-//     sunrealtype t_f = tf;               // Final time
-//     sunrealtype dt = 5.0;                   // Fixed time step
-//     sunrealtype reltol = 1.0e-14;           // Relative tolerance
-//     sunrealtype abstol = 1.0e-16;           // Absolute tolerance
-
-//     SUNContext sunctx;
-//     if (SUNContext_Create(NULL, &sunctx) != 0) {
-//         std::cerr << "Error creating SUNContext." << std::endl;
-//         // return -1;
-//     }
-
-//     for (int i = 0; i < ode_in.size1(); ++i) {
-
-//         // Initial conditions
-//         N_Vector y = N_VNew_Serial(6, sunctx);       // Create a serial vector with 6 elements
-//         sunrealtype *y_data = N_VGetArrayPointer(y);
-
-//         y_data[0] = ode_in(i, 0);
-//         y_data[1] = ode_in(i, 1);
-//         y_data[2] = ode_in(i, 2);
-//         y_data[3] = ode_in(i, 3);
-//         y_data[4] = ode_in(i, 4);
-//         y_data[5] = ode_in(i, 5);
-
-
-
-//         // Create CVODE solver
-//         void *cvode_mem = CVodeCreate(CV_BDF, sunctx);  // Using BDF method
-//         if (cvode_mem == nullptr) {
-//             std::cerr << "Error creating CVODE solver." << std::endl;
-//             // return -1;
-//         }
-
-//         // Initialize CVODE
-//         if (CVodeInit(cvode_mem, rhs_function, t0, y) != CV_SUCCESS) {
-//             std::cerr << "Error initializing CVODE solver." << std::endl;
-//             // return -1;
-//         }
-
-//         // Set tolerances
-//         if (CVodeSStolerances(cvode_mem, reltol, abstol) != CV_SUCCESS) {
-//             std::cerr << "Error setting tolerances." << std::endl;
-//             // return -1;
-//         }
-
-//         // Create the SUNMatrix and SUNLinearSolver
-//         SUNMatrix A = SUNDenseMatrix(6, 6, sunctx);          // Create a 6x6 dense matrix
-//         SUNLinearSolver LS = SUNLinSol_Dense(y, A, sunctx);  // Create a dense linear solver
-
-//         // Attach the matrix and solver to the CVODE solver
-//         if (CVodeSetLinearSolver(cvode_mem, LS, A) != CV_SUCCESS) {
-//             std::cerr << "Error setting the linear solver." << std::endl;
-//             // return -1;
-//         }
-
-//         // Force CVODE to take only fixed steps
-//         if (CVodeSetMaxStep(cvode_mem, dt) != CV_SUCCESS) {
-//             std::cerr << "Error setting maximum step size." << std::endl;
-//             // return -1;
-//         }
-
-//         // Time-stepping loop with fixed step size
-//         sunrealtype t = t0;
-//         while (t < t_f) {
-//             // Integrate up to the next time step
-//             sunrealtype next_t = t + dt;
-//             int flag = CVode(cvode_mem, next_t, y, &t, CV_NORMAL); // Step to the next fixed time point
-
-//             if (flag < 0) {
-//                 std::cerr << "Error during integration." << std::endl;
-//                 break;
-//             }
-
-//             // Print the current time and state
-//             // std::cout << "Time: " << t << ", State: ["
-//             //           << y_data[0] << ", " << y_data[1] << ", " << y_data[2] << "]" << std::endl;
-
-//             // std::cout << t << ", " << y_data[0] << ", " << y_data[1] << ", " << y_data[2] << std::endl;
-//         }
-
-//         // std::cout << t << ", " << y_data[0] << ", " << y_data[1] << ", " << y_data[2] << std::endl;
-
-//         output.ode_out(i,0) = y_data[0];
-//         output.ode_out(i,1) = y_data[1];
-//         output.ode_out(i,2) = y_data[2];
-
-//         output.ode_out(i,3) = y_data[3];
-//         output.ode_out(i,4) = y_data[4];
-//         output.ode_out(i,5) = y_data[5];
-
-//         // std::cout << t << " ----- " << output.ode_out(i,0) << ", " << output.ode_out(i,1) << ", " << output.ode_out(i,2) << std::endl;
-
-//         // Free resources
-//         SUNLinSolFree(LS);
-//         SUNMatDestroy(A);
-//         N_VDestroy(y);
-//         CVodeFree(&cvode_mem);
-
-//     }
-
-//     // std::cout << " -----oooo---- \n"; 
-//     return output;
-
-// }
-
-
-
-
-
-
-
-
-
-// Propagator_param Propagator_sundials_parallel(double ti, double tf, const ublas::matrix<double>& ode_in, double a_tol, double r_tol, int rand_int,double jdt)
-// {
-//     Propagator_param output;
-//     output.ode_out = ublas::zero_matrix<double>(ode_in.size1(), ode_in.size2());
-
-//     // std::cout << "-----------------:Here-----------------: " << '\n';
-
-//     // Problem parameters
-//     sunrealtype t0 = ti;                   // Initial time
-//     sunrealtype t_f = tf;                  // Final time
-//     sunrealtype dt = 1.0;                  // Fixed time step
-//     sunrealtype reltol = 1.0e-14;          // Relative tolerance
-//     sunrealtype abstol = 1.0e-16;          // Absolute tolerance
-
-//     SUNContext sunctx;
-//     if (SUNContext_Create(NULL, &sunctx) != 0) {
-//         std::cerr << "Error creating SUNContext." << std::endl;
-//         // return output;
-//     }
-
-//      sunrealtype t_JD = ti;
-//     // sunrealtype 
-
-//     // std::cout << "t_JD: " << t_JD << std::endl;
-//     // std::cout << "t_f: " << t_f << std::endl;
-//     while (t_JD < t_f) {
-//         t_JD = t_JD + dt;
-//         jdt = jdt + 0.0000115740112960338592529296875;
-//         // int flag = CVode(cvode_mem, next_t, y, &t, CV_NORMAL); // Step to the next fixed time point
-
-//         // if (flag < 0) {
-//         //     std::cerr << "Error during integration." << std::endl;
-//         //     break;
-//         // }
-//         // std::cout << "jdt---: " << jdt << "      t_JD---: " << t_JD << std::endl;
-//     }
-
-
-    
-
-
-//     // Parallelize the loop using TBB
-//     tbb::parallel_for(tbb::blocked_range<size_t>(0, ode_in.size1()), [&](const tbb::blocked_range<size_t>& range) {
-//         for (size_t i = range.begin(); i < range.end(); ++i) {
-
-//             // Initial conditions
-//             N_Vector y = N_VNew_Serial(6, sunctx);       // Create a serial vector with 6 elements
-//             sunrealtype *y_data = N_VGetArrayPointer(y);
-
-//             y_data[0] = ode_in(i, 0);
-//             y_data[1] = ode_in(i, 1);
-//             y_data[2] = ode_in(i, 2);
-//             y_data[3] = ode_in(i, 3);
-//             y_data[4] = ode_in(i, 4);
-//             y_data[5] = ode_in(i, 5);
-
-//             // Create CVODE solver
-//             void *cvode_mem = CVodeCreate(CV_BDF, sunctx);  // Using BDF method
-//             if (cvode_mem == nullptr) {
-//                 std::cerr << "Error creating CVODE solver." << std::endl;
-//                 continue;
-//             }
-
-//             // Initialize CVODE
-//             if (CVodeInit(cvode_mem, rhs_function, t0, y) != CV_SUCCESS) {
-//                 std::cerr << "Error initializing CVODE solver." << std::endl;
-//                 CVodeFree(&cvode_mem);
-//                 N_VDestroy(y);
-//                 continue;
-//             }
-
-//             // Set tolerances
-//             if (CVodeSStolerances(cvode_mem, reltol, abstol) != CV_SUCCESS) {
-//                 std::cerr << "Error setting tolerances." << std::endl;
-//                 CVodeFree(&cvode_mem);
-//                 N_VDestroy(y);
-//                 continue;
-//             }
-// //             std::cout << "Current relative tolerance: " << reltol << std::endl;
-// // std::cout << "Current absolute tolerance: " << abstol << std::endl;
-
-//             // Create the SUNMatrix and SUNLinearSolver
-//             SUNMatrix A = SUNDenseMatrix(6, 6, sunctx);          // Create a 6x6 dense matrix
-//             SUNLinearSolver LS = SUNLinSol_Dense(y, A, sunctx);  // Create a dense linear solver
-
-//             // Attach the matrix and solver to the CVODE solver
-//             if (CVodeSetLinearSolver(cvode_mem, LS, A) != CV_SUCCESS) {
-//                 std::cerr << "Error setting the linear solver." << std::endl;
-//                 SUNLinSolFree(LS);
-//                 SUNMatDestroy(A);
-//                 CVodeFree(&cvode_mem);
-//                 N_VDestroy(y);
-//                 continue;
-//             }
-
-//             // Force CVODE to take only fixed steps
-//             if (CVodeSetMaxStep(cvode_mem, dt) != CV_SUCCESS) {
-//                 std::cerr << "Error setting maximum step size." << std::endl;
-//                 SUNLinSolFree(LS);
-//                 SUNMatDestroy(A);
-//                 CVodeFree(&cvode_mem);
-//                 N_VDestroy(y);
-//                 continue;
-//             }
-
-//             // Time-stepping loop with fixed step size
-//             sunrealtype t = t0;
-//             while (t < t_f) {
-//                 // Integrate up to the next time step
-//                 sunrealtype next_t = t + dt;
-//                 int flag = CVode(cvode_mem, next_t, y, &t, CV_NORMAL); // Step to the next fixed time point
-
-//                 if (flag < 0) {
-//                     std::cerr << "Error during integration." << std::endl;
-//                     break;
-//                 }
-//             }
-
-//             output.ode_out(i, 0) = y_data[0];
-//             output.ode_out(i, 1) = y_data[1];
-//             output.ode_out(i, 2) = y_data[2];
-//             output.ode_out(i, 3) = y_data[3];
-//             output.ode_out(i, 4) = y_data[4];
-//             output.ode_out(i, 5) = y_data[5];
-
-//             // Free resources
-//             SUNLinSolFree(LS);
-//             SUNMatDestroy(A);
-//             N_VDestroy(y);
-//             CVodeFree(&cvode_mem);
-//         }
-//     });
-
-
-//     /*-------------------------------------*/
-//     /*-------------------------------------*/
-//     /*-------------------------------------*/
-    
-
-//         N_Vector y = N_VNew_Serial(6, sunctx);       // Create a serial vector with 6 elements
-//         sunrealtype *y_data = N_VGetArrayPointer(y);
-
-//         y_data[0] = ode_in(rand_int, 0);
-//         y_data[1] = ode_in(rand_int, 1);
-//         y_data[2] = ode_in(rand_int, 2);
-//         y_data[3] = ode_in(rand_int, 3);
-//         y_data[4] = ode_in(rand_int, 4);
-//         y_data[5] = ode_in(rand_int, 5);
-
-//         void *cvode_mem = CVodeCreate(CV_BDF, sunctx);  // Using BDF method
-//         if (cvode_mem == nullptr) {
-//             std::cerr << "Error creating CVODE solver." << std::endl;
-//             // return -1;
-//         }
-
-//         if (CVodeInit(cvode_mem, rhs_function, t0, y) != CV_SUCCESS) {
-//             std::cerr << "Error initializing CVODE solver." << std::endl;
-//             // return -1;
-//         }
-
-//         if (CVodeSStolerances(cvode_mem, reltol, abstol) != CV_SUCCESS) { 
-//             std::cerr << "Error setting tolerances." << std::endl;
-//             // return -1;
-//         }
-
-//         SUNMatrix A = SUNDenseMatrix(6, 6, sunctx);          // Create a 6x6 dense matrix
-//         SUNLinearSolver LS = SUNLinSol_Dense(y, A, sunctx);  // Create a dense linear solver
-
-//         if (CVodeSetLinearSolver(cvode_mem, LS, A) != CV_SUCCESS) {
-//             std::cerr << "Error setting the linear solver." << std::endl;
-//             // return -1;
-//         }
-
-//         if (CVodeSetMaxStep(cvode_mem, dt) != CV_SUCCESS) {
-//             std::cerr << "Error setting maximum step size." << std::endl;
-//             // return -1;
-//         }
-
-//         sunrealtype t = t0;
-//         while (t < t_f) {
-//             sunrealtype next_t = t + dt;
-//             jdt = jdt + 0.0000115740112960338592529296875;
-//             int flag = CVode(cvode_mem, next_t, y, &t, CV_NORMAL); // Step to the next fixed time point
-
-//             if (flag < 0) {
-//                 std::cerr << "Error during integration." << std::endl;
-//                 break;
-//             }
-//             // std::cout << "jdt: " << jdt << std::endl;
-//             // std::cout << t << ", ---- " << y_data[0] << ", " << y_data[1] << ", " << y_data[2] << "jdt: " << jdt << std::endl;
-//             // std::cout << t << ", " << y_data[0] << ", " << y_data[1] << ", " << y_data[2] << ", " << y_data[3] << ", " << y_data[4] << ", " << y_data[5] << std::endl;
-//         }
-
-
-//     /*-------------------------------------*/
-//     /*-------------------------------------*/
-//     /*-------------------------------------*/
-
-//     SUNContext_Free(&sunctx);
-
-//     return output;
-// }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 
 
@@ -511,6 +182,11 @@ Propagator_param Propagator_sundials_parallel_adaptive(double ti, double tf, con
     eOpt opt;
     ASTROFUNCTIONS::iau80in(iau80arr);
     opt = e80;
+
+    std::vector<std::vector<double>> generate2DArray;
+    // std::vector<std::vector<double>> re_entry_points;
+    // output.ublas::matrix<double> re_entry_points(0,3);
+    output.re_entry_points = ublas::zero_matrix<double>(0,3);
 
     /*----------------------------------------------------------------------------------*/
     /*--------------------------- Single_particle_propogator ---------------------------*/
@@ -594,7 +270,20 @@ Propagator_param Propagator_sundials_parallel_adaptive(double ti, double tf, con
 
         int flag = CVode(cvode_mem, next_t, y, &t, CV_ONE_STEP); // Step one step at a time
         if (t < tf){
-            std::cout << t << ", " << y_data[0] << ", " << y_data[1] << ", " << y_data[2] << std::endl;
+            // std::cout << t << ", " << y_data[0] << ", " << y_data[1] << ", " << y_data[2] << std::endl;
+
+            ublas::vector<double> poseci(3);
+            poseci(0) = y_data[0];
+            poseci(1) = y_data[1];
+            poseci(2) = y_data[2];
+            vector<double> posecef = prod(ublas::subrange(eci_to_ecef_mat, (step_count-1) * 3, (step_count-1) * 3 + 3, 0, 3), poseci);
+            double posecef_radd = std::pow((std::pow(posecef(0), 2) + std::pow(posecef(1), 2) + std::pow(posecef(2), 2)), 0.5);
+            // if (abs(posecef_radd - 6378) < 55 && abs(posecef_radd - 6378) > 2){
+            //     std::cout << " -----------posecef_radd----------- " << posecef_radd - 6378 << std::endl; 
+            // }
+            double radd = 1/6378.0;
+            std::vector<double> rr1{posecef(0)*radd, posecef(1)*radd, posecef(2)*radd};
+            output.generate2DArray.push_back(rr1);
         }
 
         if (flag < 0) {
@@ -613,7 +302,7 @@ Propagator_param Propagator_sundials_parallel_adaptive(double ti, double tf, con
             JD_vector.push_back(jdt);
             TT.push_back((jdt - 2451545.0)/36525);
             // std::cout << "y_data: " << t << ",-- " << y_data[0] << ", " << y_data[1] << ", " << y_data[2] << std::endl;
-            std::cout << t << ", " << y_data[0] << ", " << y_data[1] << ", " << y_data[2] << std::endl;
+            // std::cout << t << ", " << y_data[0] << ", " << y_data[1] << ", " << y_data[2] << std::endl;
            
             break;
         }
@@ -635,13 +324,23 @@ Propagator_param Propagator_sundials_parallel_adaptive(double ti, double tf, con
         TT.push_back((jdt - 2451545.0)/36525);
         storeT = t;        
     }
+
+    // std::cout << "P_N_S_mat_rows: " << P_N_S_mat.size1() << "\n";
+    // std::cout << "P_N_S_mat_cols: " << P_N_S_mat.size2() << "\n";
+    // std::cout << "ecef_to_eci_mat_rows: " << P_N_S_mat.size1() << "\n";
+    // std::cout << "ecef_to_eci_mat_cols: " << P_N_S_mat.size2() << "\n";
+    // std::cout << "eci_to_ecef_mat_rows: " << P_N_S_mat.size1() << "\n";
+    // std::cout << "eci_to_ecef_mat_cols: " << P_N_S_mat.size2() << "\n";
+    // std::cout << "pm_matrix_mat_rows: " << P_N_S_mat.size1() << "\n";
+    // std::cout << "pm_matrix_mat_cols: " << P_N_S_mat.size2() << "\n";
+
     SUNLinSolFree(LS);
     SUNMatDestroy(A);
     N_VDestroy(y);
     CVodeFree(&cvode_mem);
     delete dat;
 
-
+// std::cout << " ---- ssssssssssslkanfkaskdldskllslkasl;fkdsflkvskjdmfv ------------ " << std::endl;
     /*-------------------------------------*/
     /*-------------------------------------*/
     /*-------------------------------------*/
@@ -711,7 +410,7 @@ Propagator_param Propagator_sundials_parallel_adaptive(double ti, double tf, con
 
             sunrealtype t = t0;
          
-
+            // std::cout << " ---- *******************************************************************-----;fkdsflkvskjdmfv ------------ " << std::endl;
             for (size_t j = 0; j < dt_len; j++)
             {
                 data->dtc = dt_vector[j];
@@ -724,6 +423,58 @@ Propagator_param Propagator_sundials_parallel_adaptive(double ti, double tf, con
 
                 sunrealtype next_t = t + dt_vector[j];
                 int flag = CVode(cvode_mem, next_t, y, &t, CV_NORMAL); // Step to the next fixed time point
+
+                // if (t < tf){
+                //     ublas::vector<double> poseci(3);
+                //     poseci(0) = y_data[0];
+                //     poseci(1) = y_data[1];
+                //     poseci(2) = y_data[2];
+                //     vector<double> posecef = prod(ublas::subrange(eci_to_ecef_mat, j * 3, j * 3 + 3, 0, 3), poseci);
+
+                //     double posecef_radd = std::pow((std::pow(posecef(0), 2) + std::pow(posecef(1), 2) + std::pow(posecef(2), 2)), 0.5) - 6378.0;
+
+                //     if (posecef_radd < 1.0) {
+                //         output.re_entry_points.resize(output.re_entry_points.size1() + 1, 4, true); 
+                //         std::cout << i <<  "     ---- re_entry_points SIZE ----------- " << output.re_entry_points.size1() << std::endl;
+
+                //         output.re_entry_points(output.re_entry_points.size1() - 1, 0) = t; 
+                //         output.re_entry_points(output.re_entry_points.size1() - 1, 1) = posecef(0); 
+                //         output.re_entry_points(output.re_entry_points.size1() - 1, 2) = posecef(1); 
+                //         output.re_entry_points(output.re_entry_points.size1() - 1, 3) = posecef(2); 
+
+                //         // std::cout << t << ", ---- " << posecef(0) << ", " << posecef(1) << ", " << posecef(2) << std::endl;
+
+                //         break;
+                //     }
+                // }
+
+                if (t < tf) {
+                    ublas::vector<double> poseci(3);
+                    poseci(0) = y_data[0];
+                    poseci(1) = y_data[1];
+                    poseci(2) = y_data[2];
+                    vector<double> posecef = prod(ublas::subrange(eci_to_ecef_mat, j * 3, j * 3 + 3, 0, 3), poseci);
+
+                    double posecef_radd = std::sqrt(std::pow(posecef(0), 2) + std::pow(posecef(1), 2) + std::pow(posecef(2), 2)) - 6378.0;
+
+                    if (posecef_radd < 1.0) {
+                        {
+                            // Lock the mutex to ensure only one thread accesses re_entry_points at a time
+                            std::lock_guard<std::mutex> guard(re_entry_mutex);
+
+                            // Safely resize and modify the re_entry_points matrix
+                            output.re_entry_points.resize(output.re_entry_points.size1() + 1, 4, true);
+                            // std::cout << i << " ---- re_entry_points SIZE ----------- " << output.re_entry_points.size1() << std::endl;
+
+                            output.re_entry_points(output.re_entry_points.size1() - 1, 0) = t;
+                            output.re_entry_points(output.re_entry_points.size1() - 1, 1) = posecef(0);
+                            output.re_entry_points(output.re_entry_points.size1() - 1, 2) = posecef(1);
+                            output.re_entry_points(output.re_entry_points.size1() - 1, 3) = posecef(2);
+                        }
+                        // Exit the loop once the re-entry point has been recorded
+                        break;
+                    }
+            }
 
 
                 if (flag < 0) {
@@ -747,6 +498,37 @@ Propagator_param Propagator_sundials_parallel_adaptive(double ti, double tf, con
             CVodeFree(&cvode_mem);
         }
     });
+
+
+    // std::cout << " --------------------------------------------   outside   ----------------------------------------------------- " << std::endl;
+
+    // std::cout << " ---- re_entry_points.size1() ------------ " << output.re_entry_points.size1() << std::endl;
+
+    // int min_value = std::numeric_limits<int>::max();  // Largest possible integer
+//     int max_value = std::numeric_limits<int>::min();  // Smallest possible integer
+
+    // for (size_t i = 0; i < re_entry_points.size(); ++i) {
+
+    //     // std::cout << "i: " << i  << ",  " << re_entry_points[i][0] << ",  " << re_entry_points[i][1] << ", " << re_entry_points[i][2] << ", " << re_entry_points[i][3] << std::endl;
+    //     if (re_entry_points[i][0] < min_value) {
+    //         min_value = re_entry_points[i][0];  // Update min_value if a smaller value is found
+    //     }
+    //     if (re_entry_points[i][0] > max_value) {
+    //         max_value = re_entry_points[i][0];  // Update max_value if a larger value is found
+    //     }
+    // }
+
+    // if (re_entry_points.size() > ode_in.size1()*0.5){
+    //     output.re_entry_impact = true;
+    //     // std::cout << "Minimum value: " << min_value << std::endl;
+    //     // std::cout << "Maximum value: " << max_value << std::endl;
+
+    //     std::cout << "rows: " << re_entry_points.size() << "\n";
+    // }
+    // else{
+    //     output.re_entry_impact = false;
+    // }
+
 
     SUNContext_Free(&sunctx);
 

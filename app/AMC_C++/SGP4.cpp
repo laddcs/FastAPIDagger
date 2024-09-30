@@ -1812,11 +1812,18 @@ namespace SGP4Funcs
 				satrec.x1mth2 = 1.0 - cosisq;
 				satrec.x7thm1 = 7.0*cosisq - 1.0;
 			}
-			mrt = rl * (1.0 - 1.5 * temp2 * betal * satrec.con41) +
-				0.5 * temp1 * satrec.x1mth2 * cos2u;
-			su = su - 0.25 * temp2 * satrec.x7thm1 * sin2u;
-			xnode = nodep + 1.5 * temp2 * cosip * sin2u;
-			xinc = xincp + 1.5 * temp2 * cosip * sinip * cos2u;
+			// mrt = rl * (1.0 - 1.5 * temp2 * betal * satrec.con41) +
+			// 	0.5 * temp1 * satrec.x1mth2 * cos2u;
+			// su = su - 0.25 * temp2 * satrec.x7thm1 * sin2u;
+			// xnode = nodep + 1.5 * temp2 * cosip * sin2u;
+			// xinc = xincp + 1.5 * temp2 * cosip * sinip * cos2u;
+
+			mrt = rl;
+			su = su;
+			xnode = nodep;
+			xinc = xincp;
+
+
 			mvt = rdotl - nm * temp1 * satrec.x1mth2 * sin2u / satrec.xke;
 			rvdot = rvdotl + nm * temp1 * (satrec.x1mth2 * cos2u +
 				1.5 * satrec.con41) / satrec.xke;
@@ -2036,6 +2043,13 @@ namespace SGP4Funcs
 			&cardnumb, &satrec.satnum, &satrec.classification, &satrec.intldesg, &satrec.epochyr,
 			&satrec.epochdays, &satrec.ndot, &satrec.nddot, &nexp, &satrec.bstar,
 			&ibexp, &satrec.ephtype, &satrec.elnum);
+
+			std::cout << "&satrec.satnum--: " <<  satrec.satnum << std::endl;
+			std::cout << "&satrec.classification--: " <<  satrec.classification << std::endl;
+			std::cout << "&satrec.intldesg--: " <<  satrec.intldesg << std::endl;
+			std::cout << "&satrec.epochyr--: " <<  satrec.epochyr << std::endl;
+			std::cout << "&&satrec.epochdays--: " <<  satrec.epochdays << std::endl;
+			// std::cout << "&satrec.satnum--: " <<  &satrec.satnum << std::endl;
 #endif
 		if (typerun == 'v')  // run for specified times from the file
 		{
@@ -2051,6 +2065,14 @@ namespace SGP4Funcs
 					&cardnumb, &satrec.satnum, &satrec.inclo,
 					&satrec.nodeo, &satrec.ecco, &satrec.argpo, &satrec.mo, &satrec.no_kozai,
 					&satrec.revnum, &startmfe, &stopmfe, &deltamin);
+
+
+					std::cout << "&satrec.inclo--: " <<  satrec.inclo << std::endl;
+			std::cout << "&satrec.nodeo--: " <<  satrec.nodeo << std::endl;
+			std::cout << "&satrec.ecco--: " <<  satrec.ecco << std::endl;
+			std::cout << "&satrec.epochyr--: " <<  satrec.epochyr << std::endl;
+			std::cout << "&&satrec.argpo--: " <<  satrec.argpo << std::endl;
+			std::cout << "&&satrec.mo--: " <<  satrec.mo << std::endl;
 #endif
 			}
 			else
@@ -2065,6 +2087,17 @@ namespace SGP4Funcs
 					&cardnumb, &satrec.satnum, &satrec.inclo,
 					&satrec.nodeo, &satrec.ecco, &satrec.argpo, &satrec.mo, &satrec.no_kozai,
 					&satrec.revnum, &startmfe, &stopmfe, &deltamin);
+
+					// satrec.ecco = 0.0000767;
+
+					std::cout << "&satrec.inclo------------: " <<  satrec.inclo << std::endl;
+			std::cout << "&satrec.nodeo--: " <<  satrec.nodeo << std::endl;
+			std::cout << "&satrec.ecco--: " <<  satrec.ecco << std::endl;
+			std::cout << "&satrec.epochyr--: " <<  satrec.epochyr << std::endl;
+			std::cout << "&&satrec.argpo--: " <<  satrec.argpo << std::endl;
+			std::cout << "&&satrec.mo----------------: " <<  satrec.mo << std::endl;
+
+			
 #endif
 			}
 		}
@@ -2461,11 +2494,11 @@ namespace SGP4Funcs
 	* --------------------------------------------------------------------------- */
 
 	void rv2coe_SGP4
-		(
+	(
 		double r[3], double v[3], double mus,
 		double& p, double& a, double& ecc, double& incl, double& omega, double& argp,
 		double& nu, double& m, double& arglat, double& truelon, double& lonper
-		)
+	)
 	{
 		double undefined, small, hbar[3], nbar[3], magr, magv, magn, ebar[3], sme,
 			rdotv, infinite, temp, c1, hk, twopi, magh, halfpi, e;
