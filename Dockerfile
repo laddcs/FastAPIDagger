@@ -71,6 +71,12 @@ RUN wget https://github.com/LLNL/sundials/releases/download/v7.1.1/sundials-7.1.
     && cmake .. -DCMAKE_INSTALL_PREFIX=/usr/local \
     && make -j$(nproc) \
     && make install
+
+RUN git clone https://github.com/nlohmann/json.git \
+    && mkdir build && cd build \
+    && cmake .. \
+    && make -j$(nproc) \
+    && make install
     
 # Copy the application code and other necessary files into the container
 COPY ./app /code/app
@@ -86,6 +92,10 @@ RUN cmake .. \
     && make -j8
 
 #RUN cp /code/app/AMC_C++/build/AMC_run /code/app
+
+WORKDIR /codee/app/AMC_Full_orbit/build
+RUN cmake .. \ 
+    && make -j8
 
 WORKDIR /code
 # Expose the port the app runs on
