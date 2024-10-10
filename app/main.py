@@ -4,8 +4,9 @@ from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
 from jose import JWTError, jwt
 from sqlalchemy.orm import Session
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse, FileResponse
-from fastapi import FastAPI, File, UploadFile, HTTPException, BackgroundTasks, Depends, status, APIRouter, Form
+from fastapi.responses import JSONResponse, FileResponse, HTMLResponse
+from fastapi import FastAPI, File, UploadFile, HTTPException, BackgroundTasks, Depends, status, APIRouter, Form, Security
+from fastapi.openapi.docs import get_swagger_ui_html
 from passlib.context import CryptContext
 from pydantic import BaseModel
 import shutil
@@ -20,6 +21,33 @@ from typing import List, Optional, AsyncGenerator
 from app.task_manager import run_all_scripts, run_script
 from app.models import Base, User, SessionLocal, engine, UserRole, AMC_Executions
 from dotenv import load_dotenv
+from starlette.middleware.base import BaseHTTPMiddleware
+
+# Custom Middleware to adjust route visibility
+class AdminRouteMiddleware(BaseHTTPMiddleware):
+    async def dispatch(self, request, call_next):
+        # Access the user and determine if they are an admin
+        db = SessionLocal()
+        token = request.headers.get("Authorization")
+        
+        user = None
+        if token and token.startswith("Bearer "):
+            token = token[len("Bearer "):]
+            try:
+                payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
+                username: str = payload.get("sub")
+                user = db.query(User).filter(User.username == username).first()
+            except JWTError:
+                pass  # Invalid token
+        
+        # Only show the route in the schema if the user is an admin
+        register_route = app.router.routes[-1]  # Assuming register is the last route added
+        register_route.include_in_schema = bool(user and user.is_admin)
+        
+        db.close()
+        response = await call_next(request)
+        return response
+
 
 load_dotenv()
 SECRET_KEY = os.getenv("SECRET_KEY")
@@ -33,16 +61,42 @@ errors = {}
 
 admin_router = APIRouter()
 
+valid_reentry_TLE = True
+
 async def app_lifespan(app: FastAPI) -> AsyncGenerator:
     db = SessionLocal()
     admin_user = db.query(User).filter_by(is_admin=True).first()
     if admin_user:
         app.include_router(admin_router, dependencies=[Depends(get_current_admin_user)])
+        app.add_api_route(
+            path="/register",
+            endpoint=register_user,
+            methods=["POST"],
+            response_model=dict,
+            tags=["Admin"],
+            include_in_schema=True
+        )
     yield
     db.close()
 
 app = FastAPI(lifespan=app_lifespan)
 
+app.add_middleware(AdminRouteMiddleware)
+
+@app.get("/docs", include_in_schema=False)
+async def custom_swagger_ui_html():
+    return get_swagger_ui_html(
+        openapi_url=app.openapi_url,
+        title=app.title + " - Swagger UI",
+        swagger_favicon_url="https://fastapi.tiangolo.com/img/favicon.png",
+        swagger_ui_parameters={"displayRequestDuration": True},
+    )
+
+@app.get("/pointpro-docs", include_in_schema=False)
+async def custom_docs():
+    with open("app/custom_swagger.html", "r") as f:
+        html_content = f.read()
+    return HTMLResponse(content=html_content, status_code=200)
 class daggerInput(BaseModel):
     filename: str
     variable_name: str
@@ -123,8 +177,12 @@ async def get_current_admin_user(current_user: User = Depends(get_current_user))
     return current_user
 
 @admin_router.post("/register", response_model=dict, include_in_schema=False)
-def register_user(user: UserCreate, db: Session = Depends(get_db), current_user: User = Depends(get_current_admin_user)):
-    # Check if username already exists
+def register_user(
+    user: UserCreate, 
+    db: Session = Depends(get_db), 
+    current_user: User = Security(get_current_admin_user)
+):
+    # Register a new user, only accessible by admin users
     db_user = get_user(db, user.username)
     if db_user:
         raise HTTPException(
@@ -139,6 +197,7 @@ def register_user(user: UserCreate, db: Session = Depends(get_db), current_user:
     db.refresh(new_user)
     return {"username": new_user.username, "is_admin": new_user.is_admin}
 
+
 @app.post("/token", response_model=Token, include_in_schema=False)
 async def login_for_access_token(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get_db)):
     user = authenticate_user(db, form_data.username, form_data.password)
@@ -149,8 +208,12 @@ async def login_for_access_token(form_data: OAuth2PasswordRequestForm = Depends(
             headers={"WWW-Authenticate": "Bearer"},
         )
     access_token_expires = timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
-    access_token = create_access_token(data={"sub": user.username}, expires_delta=access_token_expires)
-    return {"access_token": access_token, "token_type": "bearer"}
+    access_token = create_access_token(data={"sub": user.username, "is_admin": user.is_admin}, expires_delta=access_token_expires)
+    
+    return {"access_token": access_token, "token_type": "bearer", "is_admin": user.is_admin}
+
+
+    #return {"access_token": access_token, "token_type": "bearer"}
     
 @admin_router.post("/add_execution/", include_in_schema=False)
 def add_execution(db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
@@ -167,13 +230,13 @@ def add_execution(db: Session = Depends(get_db), current_user: User = Depends(ge
     
     return {"message": "Execution added", "execution_id": new_execution.execution_id, "user_id": new_execution.id}
 
-app.add_middleware(
+'''app.add_middleware(
     CORSMiddleware,
     allow_origins=["https://purple-flower-063eab40f.5.azurestaticapps.net"],
     allow_credentials=True,
     allow_methods=["*"], 
     allow_headers=["*"], 
-)
+)'''
 
 @app.get("/", include_in_schema=False)
 def root():
@@ -275,7 +338,7 @@ async def create_upload_file(file: UploadFile = File(...)):
         return JSONResponse(status_code=200, content={"message": "File uploaded successfully"})
 
 @app.post("/uploadTLE/", tags=["Re-entry events and Impact Location Prediction"], include_in_schema=True, summary="Specify a TLE to use to run AMC")
-async def create_tle_file(line1: str = Form(...), line2: str = Form(...)):
+async def create_tle_file(line1: str = Form(...), line2: str = Form(...), current_user: User = Depends(get_current_user)):
     """
     This endpoint creates a TLE file from two provided lines of TLE.
 
@@ -292,22 +355,54 @@ async def create_tle_file(line1: str = Form(...), line2: str = Form(...)):
     }
     ```
     """
-
-    directory_path = "app/AMC_numba_4odeint/Python_Translation_orbital"
+    global valid_reentry_TLE
+    directory_path = "app/AMC_C++"
     os.makedirs(directory_path, exist_ok=True)
-
+    user_id = current_user.id
+    print(user_id)
     # Define the path to save the file
-    file_path = os.path.join(directory_path, "tle_input.txt")
+    file_path = os.path.join(directory_path, "input_tle.txt")
     
     try:
         with open(file_path, "w") as file:
             file.write(line1 + "\n")
             file.write(line2 + "\n")
-        return {"message": "TLE file created successfully"}
+        
+        # Now run the "re_entry_check" executable
+        executable_path = os.path.join("app", "AMC_C++", "build")
+        executable = "./re_entry_check"
+
+        # Ensure the executable exists
+        if not os.path.exists(os.path.join(executable_path, "AMC_run")):
+            return JSONResponse(status_code=500, content={"detail": f"Executable not found: {executable_path}"})
+
+        try:
+            # Run the "./le" command in the "build" directory
+            result = subprocess.run([executable], capture_output=True, text=True, cwd=executable_path)
+            
+            if result.returncode != 0:
+                valid_reentry_TLE = False
+                raise HTTPException(status_code=500, detail=f"Execution of Re-entry check failed: {result.stderr}. Upload a valid Re-entry TLE.")
+            
+            # Return the output of the executable
+            if "Re-entry Detected" in result.stdout:
+                valid_reentry_TLE = True
+                return JSONResponse(status_code=200, content={"message": "Valid Re-entry TLE"})
+            else:
+                valid_reentry_TLE = False
+                return JSONResponse(status_code=500, content={"message": f"No Re-entry detected. Upload a valid Re-entry TLE."})
+        
+        
+        except Exception as e:
+            valid_reentry_TLE = False
+            raise HTTPException(status_code=500, detail=f"Error executing Re-entry check: {str(e)}. Upload a valid Re-entry TLE.")
+        
     except Exception as e:
-        return JSONResponse(status_code=500, content={"message": f"TLE input file failed to create: {str(e)}"})
+        valid_reentry_TLE = False
+        return JSONResponse(status_code=500, content={"message": f"Error uploading/validating Re-entry TLE: {str(e)}"})
     
-@app.post("/uploadTLEOld/", include_in_schema=False) # Can upload a file with this endpoint that is used as input to DAGGER
+    
+'''@app.post("/uploadTLEOld/", include_in_schema=False) # Can upload a file with this endpoint that is used as input to DAGGER
 async def create_tle_file(tles: List[List[str]]):
     directory_path = "app/AMC-Python-Orbital/Python_Translation_orbital"
     os.makedirs(directory_path, exist_ok=True)
@@ -320,7 +415,7 @@ async def create_tle_file(tles: List[List[str]]):
                 file.write(tle[1] + "\n")       
         return {"message": "TLE file created successfully"}
     except Exception as e:
-        return JSONResponse(status_code=500, content={"message": f"TLE input file failed to create: {str(e)}"})
+        return JSONResponse(status_code=500, content={"message": f"TLE input file failed to create: {str(e)}"})'''
     
 @app.post("/dagger/", include_in_schema=False)  
 async def run_dagger(inputs: daggerInput, background_tasks: BackgroundTasks):
@@ -330,8 +425,8 @@ async def run_dagger(inputs: daggerInput, background_tasks: BackgroundTasks):
     background_tasks.add_task(run_script_in_background, script_path, filepath, inputs.variable_name)
     return {"message": "Script execution started, check back for results"}
 
-@app.post("/runAMC/",  tags=["Re-entry events and Impact Location Prediction"], include_in_schema=True, summary="Start running the AMC", description="Use the last uploaded TLE file to kick off an instance of AMC for each individual TLE")
-async def runamc(background_tasks: BackgroundTasks):
+@app.post("/runAMC/",  tags=["Re-entry events and Impact Location Prediction"], include_in_schema=False, summary="Start running the AMC", description="Use the last uploaded TLE file to kick off an instance of AMC for each individual TLE")
+async def runamc(background_tasks: BackgroundTasks, current_user: User = Depends(get_current_user)):
     """
     ## Test
     """
@@ -402,7 +497,11 @@ async def runamc(background_tasks: BackgroundTasks):
         raise HTTPException(status_code=500, detail=str(e))
     
 @app.post("/runCPP/", tags=["Re-entry events and Impact Location Prediction"], include_in_schema=True)
-async def runcpp():
+async def runcpp(current_user: User = Depends(get_current_user)):
+    global valid_reentry_TLE
+    if not valid_reentry_TLE:
+        return JSONResponse(status_code=500, content={"error": "Upload a valid Re-entry TLE"})
+    
     executable_path = os.path.join("app", "AMC_C++", "build")
     executable = "./AMC_run"
 
@@ -415,21 +514,73 @@ async def runcpp():
         result = subprocess.run([executable], capture_output=True, text=True, cwd=executable_path)
         
         if result.returncode != 0:
-            raise HTTPException(status_code=500, detail=f"Execution failed: {result.stderr}")
+            raise HTTPException(status_code=500, detail=f"Execution failed: {result.stderr, result.stdout}")
+            #raise JSONResponse(status_code=500, content={"error": result.stderr})
         
         # Return the output of the executable
-        return {"output": result.stdout}
+        return {"message": "AMC finished executing"}
     
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Error executing the program: {str(e)}")
+        return JSONResponse(status_code=500, content={"error": f'Error in run_amc{str(e)}'})
 
-@app.get("/download-image/{image_name}",  tags=["Re-entry events and Impact Location Prediction"], include_in_schema=True)
-async def download_image(image_name: str):
+@app.get("/download-image/{image_name}",  tags=["Re-entry events and Impact Location Prediction"], include_in_schema=False)
+async def download_image(image_name: str, current_user: User = Depends(get_current_user)):
+    image_path = os.path.join("app", "AMC_C++", "build", image_name)
+    if not os.path.exists(image_path):
+        return JSONResponse(status_code=500, content = {"error":f"No image named {image_name} available"})
     try:
-        return FileResponse(image_name)
+        return FileResponse(image_path)
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
+@app.get("/get_Lat_Lon_confidence_plot/",  tags=["Re-entry events and Impact Location Prediction"], include_in_schema=True)
+async def download_image(current_user: User = Depends(get_current_user)):
+    image_path = os.path.join("app", "AMC_C++", "build", "Lat_Lon_confidence_plot.png")
+    if not os.path.exists(image_path):
+        return JSONResponse(status_code=500, content = {"error":"No Lat_Lon_confidence_plot available"})
+    try:
+        return FileResponse(image_path)
+    except Exception as e:
+        return JSONResponse(status_code=500, content={"error": str(e)})
+
+@app.post("/fullAMC/", tags=["Re-entry events and Impact Location Prediction"], include_in_schema=True, summary="Run Full AMC Process")
+async def full_amc(line1: str = Form(...), line2: str = Form(...), current_user: User = Depends(get_current_user)):
+    """
+    This endpoint runs the full AMC process and gets the resulting confidence plot
+
+    ### Parameters:
+    - line1: First line of the TLE.
+    - line2: Second line of the TLE.
+
+    ### Example:
+
+    ```json
+    {
+        "line1": "TLE line 1",
+        "line2": "TLE line 2"
+    }
+    ```
+    """
+    # Step 1: Upload TLE data
+    upload_response = await create_tle_file(line1, line2)
+    if isinstance(upload_response, JSONResponse) and upload_response.status_code != 200:
+        return JSONResponse(status_code=upload_response.status_code, content=upload_response.body.decode())
+
+    # Step 2: Run the C++ executable
+    cpp_response = await runcpp()
+    if isinstance(cpp_response, JSONResponse) and cpp_response.status_code != 200:
+        return JSONResponse(status_code=cpp_response.status_code, content=cpp_response.body.decode())
+
+    # Step 3: Retrieve the Lat/Lon confidence plot
+    try:
+        image_path = os.path.join("app", "AMC_C++", "build", "Lat_Lon_confidence_plot.png")
+        if not os.path.exists(image_path):
+            return JSONResponse(status_code=500, content={"error": "No Lat_Lon_confidence_plot available"})
+        
+        return FileResponse(image_path)
+    except Exception as e:
+        return JSONResponse(status_code=500, content={"error": str(e)})
+    
 @app.get("/check_AMC_progress/", include_in_schema=False)
 async def check_progress():
     try:

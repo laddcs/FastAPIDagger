@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Swagger UI</title>
+  <link rel="stylesheet" type="text/css" href="https://unpkg.com/swagger-ui-dist/swagger-ui.css">
+  <link rel="icon" type="image/png" href="https://fastapi.tiangolo.com/img/favicon.png" sizes="32x32" />
+  <style>
+    html {
+      box-sizing: border-box;
+      overflow: -moz-scrollbars-vertical;
+      overflow-y: scroll;
+    }
+    *, *:before, *:after {
+      box-sizing: inherit;
+    }
+    body {
+      margin: 0;
+      background: #fafafa;
+    }
+    #swagger-ui .topbar {
+      display: none;
+    }
+    .instruction-block {
+      background: #f3f4f6;
+      border: 1px solid #e3e3e3;
+      border-radius: 4px;
+      margin-bottom: 10px;
+      padding: 15px;
+    }
+    .instruction-block h2 {
+      font-size: 18px;
+      margin: 0;
+      color: #3b4151;
+      font-weight: 600;
+    }
+    .instruction-block p, .instruction-block ul {
+      font-size: 14px;
+      margin-top: 10px;
+      color: #555;
+    }
+    .instruction-block ul {
+      list-style: disc;
+      margin-left: 20px;
+    }
+    #swagger-ui .models {
+      display: none !important;
+    }
+  </style>
+</head>
+<body>
+  <div id="swagger-ui"></div>
+  <script src="https://unpkg.com/swagger-ui-dist/swagger-ui-bundle.js"></script>
+  <script src="https://unpkg.com/swagger-ui-dist/swagger-ui-standalone-preset.js"></script>
+  <script>
+    window.onload = function() {
+      const ui = SwaggerUIBundle({
+        url: "/openapi.json",
+        dom_id: '#swagger-ui',
+        deepLinking: true,
+        presets: [
+          SwaggerUIBundle.presets.apis,
+          SwaggerUIStandalonePreset
+        ],
+        layout: "BaseLayout",
+        docExpansion: "none",
+        apisSorter: "alpha",
+        showExtensions: true,
+        showCommonExtensions: true
+      });
+
+      // Check for existing token
+      const token = localStorage.getItem('accessToken');
+      if (token) {
+        // Automatically authorize Swagger UI with the token
+        ui.preauthorizeApiKey('bearerAuth', `Bearer ${token}`);
+      }
+      
+      window.ui = ui;
+
+      // Injecting the instructions above the "Re-entry events" section
+      setTimeout(() => {
+        const reEntrySection = document.querySelector('.opblock-tag[data-tag="Re-entry events and Impact Location Prediction"]');
+        if (reEntrySection) {
+          const instructionsDiv = document.createElement('div');
+          instructionsDiv.classList.add('instruction-block');
+          instructionsDiv.innerHTML = `
+            <h2>Instructions</h2>
+            <p>Here's how you can use the API:</p>
+            <ul>
+              <li><strong>/uploadTLE</strong>: Use this endpoint first to specify a TLE.</li>
+              <li><strong>/runCPP</strong>: After uploading a valid TLE, trigger the AMC process.</li>
+              <li><strong>/get_Lat_Lon_confidence_plot</strong>: Retrieve the confidence plot after running the AMC.</li>
+            </ul>
+            <p>Click on any endpoint to see its details and use the <em>Try it out</em> button to make a request.</p>
+          `;
+          reEntrySection.parentNode.insertBefore(instructionsDiv, reEntrySection);
+          const reEntrySummary = reEntrySection.querySelector('.opblock-summary');
+          if (reEntrySummary) {
+            reEntrySummary.click();
+          }
+        }
+      }, 1000);
+    };
+
+    // Handle login function
+    function handleLogin(accessToken, isAdmin) {
+      localStorage.setItem('accessToken', accessToken);
+      if (isAdmin) {
+        window.location.reload();
+      }
+    }
+  </script>
+</body>
+</html>
