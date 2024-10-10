@@ -26,7 +26,7 @@
 #include "QoI_Functions.h"
 #include "Propagator.h"
 #include "Plotting.h"
-#include "nlohmann/json.hpp"
+#include "json.hpp"
 
 
 // #include <pybind11/embed.h> // For embedding the interpreter

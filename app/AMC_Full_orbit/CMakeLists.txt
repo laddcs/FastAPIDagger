@@ -46,7 +46,7 @@ if(Boost_FOUND)
   
   add_executable(AMC_full_orbit AMC_run.cpp fun_d.cpp SGP4.cpp matrix_operations.cpp Astro_Functions.cpp Astro_Coordinate_Conversion.cpp AMC_Core.cpp AMC_Sub_functions.cpp QoI_Functions.cpp Propagator.cpp Propagator_parallel.cpp Perturbations.cpp Propagator_Sundials.cpp Plotting.cpp
 
-  include/SGP4.h include/MatrixOperations.h include/Astro_Functions.h include/Astro_Coordinate_Conversion.h include/AMC_Core.h include/AMC_Sub_functions.h include/QoI_Functions.h include/Propagator.h include/Perturbations.h include/Plotting.h)
+  include/SGP4.h include/MatrixOperations.h include/Astro_Functions.h include/Astro_Coordinate_Conversion.h include/AMC_Core.h include/AMC_Sub_functions.h include/QoI_Functions.h include/Propagator.h include/Perturbations.h include/Plotting.h include/json.hpp)
    
   target_include_directories(AMC_full_orbit PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} ${Boost_INCLUDE_DIRS} TBB::tbb PRIVATE ${SUNDIALS_INCLUDE_DIRS} ${Python3_INCLUDE_DIRS})
   target_link_libraries(AMC_full_orbit PUBLIC ${Boost_LIBRARIES} TBB::tbb PRIVATE SUNDIALS::cvode SUNDIALS::nvecserial Python3::Python)
