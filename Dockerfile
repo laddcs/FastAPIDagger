@@ -93,7 +93,7 @@ RUN cmake .. \
 
 #RUN cp /code/app/AMC_C++/build/AMC_run /code/app
 
-WORKDIR /codee/app/AMC_Full_orbit/build
+WORKDIR /code/app/AMC_Full_orbit/build
 RUN cmake .. \ 
     && make -j8
 
