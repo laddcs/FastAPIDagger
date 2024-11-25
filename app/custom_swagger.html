@@ -21,28 +21,6 @@
     #swagger-ui .topbar {
       display: none;
     }
-    .instruction-block {
-      background: #f3f4f6;
-      border: 1px solid #e3e3e3;
-      border-radius: 4px;
-      margin-bottom: 10px;
-      padding: 15px;
-    }
-    .instruction-block h2 {
-      font-size: 18px;
-      margin: 0;
-      color: #3b4151;
-      font-weight: 600;
-    }
-    .instruction-block p, .instruction-block ul {
-      font-size: 14px;
-      margin-top: 10px;
-      color: #555;
-    }
-    .instruction-block ul {
-      list-style: disc;
-      margin-left: 20px;
-    }
     #swagger-ui .models {
       display: none !important;
     }
@@ -78,28 +56,32 @@
       
       window.ui = ui;
 
-      // Injecting the instructions above the "Re-entry events" section
       setTimeout(() => {
-        const reEntrySection = document.querySelector('.opblock-tag[data-tag="Re-entry events and Impact Location Prediction"]');
+        const swaggerContainer = document.querySelector('#swagger-ui');
+        const reEntrySection = swaggerContainer.querySelector('.opblock-tag[data-tag="Re-entry events and Impact Location Prediction"]');
+
+        // Instructions section styled like an opblock-tag
         if (reEntrySection) {
           const instructionsDiv = document.createElement('div');
-          instructionsDiv.classList.add('instruction-block');
+          instructionsDiv.classList.add('opblock-tag-section', 'is-open');
           instructionsDiv.innerHTML = `
-            <h2>Instructions</h2>
-            <p>Here's how you can use the API:</p>
-            <ul>
-              <li><strong>/uploadTLE</strong>: Use this endpoint first to specify a TLE.</li>
-              <li><strong>/runCPP</strong>: After uploading a valid TLE, trigger the AMC process.</li>
-              <li><strong>/get_Lat_Lon_confidence_plot</strong>: Retrieve the confidence plot after running the AMC.</li>
-            </ul>
-            <p>Click on any endpoint to see its details and use the <em>Try it out</em> button to make a request.</p>
+            <div class="opblock-tag" data-tag="instructions">
+              <h4 class="opblock-tag-label">Instructions</h4>
+            </div>
+            <div class="opblock-body">
+              <div class="markdown">
+                <p>Here's how you can use the API:</p>
+                <ul>
+                  <li><strong>/fullAMC</strong>: Use this endpoint to specify a TLE. Executing it will trigger the AMC process and retrieve the confidence plot.</li>
+                </ul>
+                <p>Click on any endpoint to see its details and use the <em>Try it out</em> button to make a request.</p>
+              </div>
+            </div>
           `;
           reEntrySection.parentNode.insertBefore(instructionsDiv, reEntrySection);
-          const reEntrySummary = reEntrySection.querySelector('.opblock-summary');
-          if (reEntrySummary) {
-            reEntrySummary.click();
-          }
         }
+
+        // Move the Account section to the bottom and style it as a standard Swagger UI section
       }, 1000);
     };
 

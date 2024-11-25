@@ -1,4 +1,5 @@
 import fastapi
+import json
 import asyncio
 from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
 from jose import JWTError, jwt
@@ -176,28 +177,6 @@ async def get_current_admin_user(current_user: User = Depends(get_current_user))
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not enough permissions")
     return current_user
 
-@admin_router.post("/register", response_model=dict, include_in_schema=False)
-def register_user(
-    user: UserCreate, 
-    db: Session = Depends(get_db), 
-    current_user: User = Security(get_current_admin_user)
-):
-    # Register a new user, only accessible by admin users
-    db_user = get_user(db, user.username)
-    if db_user:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Username already registered",
-        )
-    
-    hashed_password = get_password_hash(user.password)
-    new_user = User(username=user.username, hashed_password=hashed_password, is_admin=user.is_admin)
-    db.add(new_user)
-    db.commit()
-    db.refresh(new_user)
-    return {"username": new_user.username, "is_admin": new_user.is_admin}
-
-
 @app.post("/token", response_model=Token, include_in_schema=False)
 async def login_for_access_token(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get_db)):
     user = authenticate_user(db, form_data.username, form_data.password)
@@ -337,8 +316,9 @@ async def create_upload_file(file: UploadFile = File(...)):
     finally:
         return JSONResponse(status_code=200, content={"message": "File uploaded successfully"})
 
-@app.post("/uploadTLE/", tags=["Re-entry events and Impact Location Prediction"], include_in_schema=True, summary="Specify a TLE to use to run AMC")
-async def create_tle_file(line1: str = Form(...), line2: str = Form(...), current_user: User = Depends(get_current_user)):
+@app.post("/uploadTLE/", tags=["Re-entry events and Impact Location Prediction"], include_in_schema=False, summary="Specify a TLE to use to run AMC")
+#async def create_tle_file(line1: str = Form(...), line2: str = Form(...), current_user: User = Depends(get_current_user)):
+async def create_tle_file(line1: str = Form(...), line2: str = Form(...)):
     """
     This endpoint creates a TLE file from two provided lines of TLE.
 
@@ -358,8 +338,8 @@ async def create_tle_file(line1: str = Form(...), line2: str = Form(...), curren
     global valid_reentry_TLE
     directory_path = "app/AMC_C++"
     os.makedirs(directory_path, exist_ok=True)
-    user_id = current_user.id
-    print(user_id)
+    #user_id = current_user.id
+    #print(user_id)
     # Define the path to save the file
     file_path = os.path.join(directory_path, "input_tle.txt")
     
@@ -377,7 +357,7 @@ async def create_tle_file(line1: str = Form(...), line2: str = Form(...), curren
             return JSONResponse(status_code=500, content={"detail": f"Executable not found: {executable_path}"})
 
         try:
-            # Run the "./le" command in the "build" directory
+            # Run the "./re_entry_check" command in the "build" directory
             result = subprocess.run([executable], capture_output=True, text=True, cwd=executable_path)
             
             if result.returncode != 0:
@@ -496,8 +476,8 @@ async def runamc(background_tasks: BackgroundTasks):
         logger.error(f"Error in /runAMC/: {e}")
         raise HTTPException(status_code=500, detail=str(e))
     
-@app.post("/runCPP/", tags=["Re-entry events and Impact Location Prediction"], include_in_schema=True)
-async def runcpp(current_user: User = Depends(get_current_user)):
+@app.post("/runCPP/", tags=["Re-entry events and Impact Location Prediction"], include_in_schema=False)
+async def runcpp():
     global valid_reentry_TLE
     if not valid_reentry_TLE:
         return JSONResponse(status_code=500, content={"error": "Upload a valid Re-entry TLE"})
@@ -510,7 +490,6 @@ async def runcpp(current_user: User = Depends(get_current_user)):
         return JSONResponse(status_code=500, content={"detail": f"Executable not found: {executable_path}"})
 
     try:
-        # Run the "./le" command in the "build" directory
         result = subprocess.run([executable], capture_output=True, text=True, cwd=executable_path)
         
         if result.returncode != 0:
@@ -533,7 +512,7 @@ async def download_image(image_name: str, current_user: User = Depends(get_curre
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
-@app.get("/get_Lat_Lon_confidence_plot/",  tags=["Re-entry events and Impact Location Prediction"], include_in_schema=True)
+@app.get("/get_Lat_Lon_confidence_plot/",  tags=["Re-entry events and Impact Location Prediction"], include_in_schema=False)
 async def download_image(current_user: User = Depends(get_current_user)):
     image_path = os.path.join("app", "AMC_C++", "build", "Lat_Lon_confidence_plot.png")
     if not os.path.exists(image_path):
@@ -544,7 +523,8 @@ async def download_image(current_user: User = Depends(get_current_user)):
         return JSONResponse(status_code=500, content={"error": str(e)})
 
 @app.post("/fullAMC/", tags=["Re-entry events and Impact Location Prediction"], include_in_schema=True, summary="Run Full AMC Process")
-async def full_amc(line1: str = Form(...), line2: str = Form(...), current_user: User = Depends(get_current_user)):
+#async def full_amc(line1: str = Form(...), line2: str = Form(...), current_user: User = Depends(get_current_user)):
+async def full_amc(line1: str = Form(...), line2: str = Form(...)):
     """
     This endpoint runs the full AMC process and gets the resulting confidence plot
 
@@ -580,7 +560,117 @@ async def full_amc(line1: str = Form(...), line2: str = Form(...), current_user:
         return FileResponse(image_path)
     except Exception as e:
         return JSONResponse(status_code=500, content={"error": str(e)})
+
+@app.post("/amcFullOrbit/", tags=["Target Search and Reacquire"], include_in_schema=True, summary="Run Target Search and Reacquire AMC")
+async def amc_full_orbit(line1: str = Form(...), line2: str = Form(...), nominal_id: str = Form(...)):
+    # Step 1: Upload TLE
+    directory_path = "app/AMC_Full_orbit"
+    os.makedirs(directory_path, exist_ok=True)
+    # Define the path to save the file
+    file_path = os.path.join(directory_path, f"input_tle_{nominal_id}.txt")
+    print(nominal_id)
+    try:
+        with open(file_path, "w") as file:
+            file.write(line1 + "\n")
+            file.write(line2 + "\n")
+    except Exception as e:
+        return JSONResponse(status_code=500, content={"message": f"Error uploading target search and reacquire TLE: {str(e)}"})
+
+    # Step 2: Write TLE to tle_input.txt
+    try:
+        input_tle_path = os.path.join(directory_path, "input_tle.txt")
+        with open(file_path, "r") as source_file:
+            content = source_file.read()
+        with open(input_tle_path, "w") as target_file:
+            target_file.write(content)
+    except Exception as e:
+        return JSONResponse(status_code=500, content={"message": f"Error copying TLE data to input_tle.txt: {str(e)}"})
     
+    # Step 3: Run C++ executable
+    build_path = os.path.join("app", "AMC_Full_orbit", "build")
+    executable = "./AMC_full_orbit"
+
+    # Ensure the executable exists
+    if not os.path.exists(os.path.join(build_path, "AMC_full_orbit")):
+        return JSONResponse(status_code=500, content={"detail": f"Executable not found: {build_path}"})
+
+    try:
+        result = subprocess.run([executable], capture_output=True, text=True, cwd=build_path)
+        
+        if result.returncode != 0:
+            raise HTTPException(status_code=500, detail=f"Execution failed: {result.stderr, result.stdout}")
+            #raise JSONResponse(status_code=500, content={"error": result.stderr})
+    
+    except Exception as e:
+        return JSONResponse(status_code=500, content={"error": f'Error in amc_full_orbital: {str(e)}'})
+
+    # Step 4: Retrieve JSON
+    point_cloud_path = os.path.join(build_path, "Point_Cloud_output.json")
+    try:
+        with open(point_cloud_path, "r") as json_file:
+            point_cloud_data = json.load(json_file)
+        return JSONResponse(status_code=200, content=point_cloud_data)
+    except FileNotFoundError:
+        return JSONResponse(status_code=404, content={"message": "Point_Cloud_output.json not found"})
+    except Exception as e:
+        return JSONResponse(status_code=500, content={"message": f"Error reading Point_Cloud_output.json: {str(e)}"})
+
+@admin_router.post("/register", tags = ["Account"], response_model=dict, include_in_schema=False)
+def register_user(
+    user: UserCreate, 
+    db: Session = Depends(get_db), 
+    current_user: User = Security(get_current_admin_user)
+):
+    # Register a new user, only accessible by admin users
+    db_user = get_user(db, user.username)
+    if db_user:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Username already registered",
+        )
+    
+    hashed_password = get_password_hash(user.password)
+    new_user = User(username=user.username, hashed_password=hashed_password, is_admin=user.is_admin)
+    db.add(new_user)
+    db.commit()
+    db.refresh(new_user)
+    return {"username": new_user.username, "is_admin": new_user.is_admin}
+
+@app.post("/changePassword", tags=["Account"], include_in_schema=True, summary="Change Password")
+async def change_password(current_password: str = Form(...), new_password: str = Form(...), current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """
+    Allows authenticated users to change their password.
+
+    ### Parameters:
+    - current_password: The user's current password.
+    - new_password: The new password they want to set.
+
+    """
+    # Ensure user is authenticated
+    if not current_user:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Unauthorized - Please sign in to change your password",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    
+    user = current_user
+    
+    # Verify current password
+    if not verify_password(current_password, user.hashed_password):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Current password is incorrect"
+        )
+    
+    # Update to new password
+    hashed_new_password = get_password_hash(new_password)
+    user.hashed_password = hashed_new_password
+    db.commit()
+    db.refresh(user)
+    
+    return {"message": "Password updated successfully"}
+
 @app.get("/check_AMC_progress/", include_in_schema=False)
 async def check_progress():
     try:

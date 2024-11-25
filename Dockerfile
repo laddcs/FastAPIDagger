@@ -72,12 +72,6 @@ RUN wget https://github.com/LLNL/sundials/releases/download/v7.1.1/sundials-7.1.
     && make -j$(nproc) \
     && make install
 
-RUN git clone https://github.com/nlohmann/json.git \
-    && mkdir build && cd build \
-    && cmake .. \
-    && make -j$(nproc) \
-    && make install
-    
 # Copy the application code and other necessary files into the container
 COPY ./app /code/app
 COPY ./cert.pem /code/cert.pem
