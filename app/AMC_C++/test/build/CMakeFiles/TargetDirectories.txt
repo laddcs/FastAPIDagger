@@ -1,0 +1,7 @@
+/home/ramsr/osu/FastAPIDagger/app/AMC_C++/test/build/CMakeFiles/install/strip.dir
+/home/ramsr/osu/FastAPIDagger/app/AMC_C++/test/build/CMakeFiles/edit_cache.dir
+/home/ramsr/osu/FastAPIDagger/app/AMC_C++/test/build/CMakeFiles/DragPerturbations.dir
+/home/ramsr/osu/FastAPIDagger/app/AMC_C++/test/build/CMakeFiles/rebuild_cache.dir
+/home/ramsr/osu/FastAPIDagger/app/AMC_C++/test/build/CMakeFiles/list_install_components.dir
+/home/ramsr/osu/FastAPIDagger/app/AMC_C++/test/build/CMakeFiles/install/local.dir
+/home/ramsr/osu/FastAPIDagger/app/AMC_C++/test/build/CMakeFiles/install.dir
