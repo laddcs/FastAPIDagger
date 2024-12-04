@@ -88,6 +88,15 @@ double USSA76_atmosphere(double z) {
     return density;
 }
 
+ublas::vector<double> cross_product(const ublas::vector<double>& a, const ublas::vector<double>& b) {
+    assert(a.size() == 3 && b.size() == 3);
+    ublas::vector<double> result(3);
+    result(0) = a(1) * b(2) - a(2) * b(1);
+    result(1) = a(2) * b(0) - a(0) * b(2);
+    result(2) = a(0) * b(1) - a(1) * b(0);
+    return result;
+}
+
 ublas::vector<double> drag_perturbations(
     const ublas::vector<double> &r_ecef, 
     const ublas::vector<double> &v_ecef,
@@ -95,12 +104,12 @@ ublas::vector<double> drag_perturbations(
 ) {
     const double Re = 6378.14; // Earth's radius in km
     const double mu = 398600; // Standard gravitational parameter of Earth in km^3/s^2
-    const ublas::vector<double> wE(3, 0.0); // Angular velocity of Earth in rad/s
+    ublas::vector<double> wE(3, 0.0); // Angular velocity of Earth in rad/s
     wE(2) = 7.2921159e-5; // Only z-component is non-zero
     const double rho_0 = 0.15696615; // kg/(m^2 * Re)
 
     // Calculate relative velocity
-    ublas::vector<double> Vrel = v_ecef - ublas::cross_product(wE, r_ecef);
+    ublas::vector<double> Vrel = v_ecef - cross_product(wE, r_ecef);
     double vrel = ublas::norm_2(Vrel);
     ublas::vector<double> uv = Vrel / vrel;
 
@@ -191,11 +200,6 @@ ublas::vector<double> gravitational_perturbations(double mu, double r_bar, const
 
     return aJ_sum;
 }
-
-
-
-
-
 
 
 // Function to compute gravitational perturbations
