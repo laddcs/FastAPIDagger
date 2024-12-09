@@ -117,7 +117,7 @@ ublas::vector<double> drag_perturbations(
 
     // Drag
     ublas::vector<double> aD = -(rho_h_alt / rho_0) * BStar * pow(1000 * vrel, 2) * uv;
-    aD /= 1000; // Convert to m/s^2
+    // aD /= 1000; // Convert to m/s^2
 
     return aD;
 }
