@@ -350,7 +350,7 @@ ublas::vector<double> Perturbations(double rx, double ry, double rz, double vx, 
     double BStar = B_C;
 
     // ublas::vector<double> acc_drag = atmospheric_drag(r_ecef, v_ecef, bc, rho_val);
-    ublas::vector<double> acc_drag = drag_perturbations(r_ecef, v_ecef, BStar)
+    ublas::vector<double> acc_drag = drag_perturbations(r_ecef, v_ecef, BStar);
 
     // Gravitational Perturbations
     ublas::vector<double> aJ = gravitational_perturbations(mu_E, rad, r_ecef);
