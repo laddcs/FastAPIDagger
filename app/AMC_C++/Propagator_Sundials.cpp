@@ -27,6 +27,8 @@ std::mutex re_entry_mutex;
 
 using namespace boost::numeric::ublas;
 
+const std::string tle_filename = "input_tle.txt";
+double BC = get_Bstar_from_TLE(tle_filename);
 
 // Define realtype for consistency with SUNDIALS
 typedef double sunrealtype;
@@ -80,7 +82,7 @@ int ODE_single(sunrealtype t, N_Vector y, N_Vector ydot, void* user_data) {
     pos_eci(2) = y_data[2];
     vector<double> pos_ecef = prod(eci_ecef, pos_eci);
 
-    double BC = 0.0;
+    // double BC = 0.0;
     ublas::vector<double> perturbing_accelerations = Perturbations(pos_ecef[0], pos_ecef[1], pos_ecef[2], y_data[3], y_data[4], y_data[5], BC);
     vector<double> perturb_accn = prod(ecef_eci, perturbing_accelerations);
 
@@ -123,7 +125,7 @@ int rhs_function(sunrealtype t, N_Vector y, N_Vector ydot, void* user_data) {
 
 
 
-    double BC = 0.0;
+    // double BC = 0.0;
     ublas::vector<double> perturbing_accelerations = Perturbations(pos_ecef[0], pos_ecef[1], pos_ecef[2], y_data[3], y_data[4], y_data[5], BC);
     vector<double> perturb_accn = prod(ecef_eci, perturbing_accelerations);
 
