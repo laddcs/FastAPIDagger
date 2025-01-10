@@ -397,7 +397,7 @@ async def create_tle_file(tles: List[List[str]]):
     except Exception as e:
         return JSONResponse(status_code=500, content={"message": f"TLE input file failed to create: {str(e)}"})'''
     
-@app.post("/dagger/", include_in_schema=False)  
+@app.post("/dagger/", include_in_schema=False,  tags=["Run DAGGER"])  
 async def run_dagger(inputs: daggerInput, background_tasks: BackgroundTasks):
     script_path = "app/dagger.py"
     filepath = "data/" + inputs.filename
@@ -523,8 +523,8 @@ async def download_image(current_user: User = Depends(get_current_user)):
         return JSONResponse(status_code=500, content={"error": str(e)})
 
 @app.post("/fullAMC/", tags=["Re-entry events and Impact Location Prediction"], include_in_schema=True, summary="Run Full AMC Process")
-#async def full_amc(line1: str = Form(...), line2: str = Form(...), current_user: User = Depends(get_current_user)):
-async def full_amc(line1: str = Form(...), line2: str = Form(...)):
+async def full_amc(line1: str = Form(...), line2: str = Form(...), current_user: User = Depends(get_current_user)):
+#async def full_amc(line1: str = Form(...), line2: str = Form(...)):
     """
     This endpoint runs the full AMC process and gets the resulting confidence plot
 
@@ -561,7 +561,7 @@ async def full_amc(line1: str = Form(...), line2: str = Form(...)):
     except Exception as e:
         return JSONResponse(status_code=500, content={"error": str(e)})
 
-@app.post("/amcFullOrbit/", tags=["Target Search and Reacquire"], include_in_schema=True, summary="Run Target Search and Reacquire AMC")
+@app.post("/amcFullOrbit/", tags=["Target Search and Reacquire"], include_in_schema=False, summary="Run Target Search and Reacquire AMC")
 async def amc_full_orbit(line1: str = Form(...), line2: str = Form(...), nominal_id: str = Form(...)):
     # Step 1: Upload TLE
     directory_path = "app/AMC_Full_orbit"
@@ -615,7 +615,7 @@ async def amc_full_orbit(line1: str = Form(...), line2: str = Form(...), nominal
     except Exception as e:
         return JSONResponse(status_code=500, content={"message": f"Error reading Point_Cloud_output.json: {str(e)}"})
 
-@admin_router.post("/register", tags = ["Account"], response_model=dict, include_in_schema=False)
+@admin_router.post("/register", tags = ["Account"], response_model=dict, include_in_schema=True)
 def register_user(
     user: UserCreate, 
     db: Session = Depends(get_db), 

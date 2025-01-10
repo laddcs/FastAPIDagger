@@ -21,8 +21,8 @@ RUN apt-get update && apt-get install -y \
     libboost-all-dev \ 
     cmake \
     build-essential \
-    libtbb-dev
-
+    libtbb-dev \
+    libc6
 
 # Add Microsoft repository and install msodbcsql18 driver
 RUN curl https://packages.microsoft.com/keys/microsoft.asc | tee /etc/apt/trusted.gpg.d/microsoft.asc && \
