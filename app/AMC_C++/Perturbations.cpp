@@ -21,8 +21,8 @@ namespace ublas = boost::numeric::ublas;
 double get_Bstar_from_TLE(const std::string& fname) {
     std::ifstream file(fname);
     if (!file.is_open()) {
-        std::cerr << "Error: Unable to open file " << fname << std::endl;
-        return -1; 
+        std::cerr << "Error: Unable to open TLE file " << fname << std::endl;
+        exit(0); 
     }
 
     std::string tline;
@@ -30,8 +30,8 @@ double get_Bstar_from_TLE(const std::string& fname) {
     file.close();
 
     if (tline.length() < 61) {
-        std::cerr << "Error: TLE line too short" << std::endl;
-        return -1; 
+        std::cerr << "Error: TLE line too short, check file" << std::endl;
+        exit(0); 
     }
 
     // Extract BStar components
@@ -367,7 +367,8 @@ ublas::vector<double> Perturbations(double rx, double ry, double rz, double vx, 
     // double bc = B_C;
     double BStar = B_C;
 
-    std::cout << "BSTAR\t :" << B_C << "\n";
+    // std::cout << "BSTAR\t :" << B_C << "\n";
+    // std::cout << "BSTAR--- = " << BStar << std::endl;
 
     // ublas::vector<double> acc_drag = atmospheric_drag(r_ecef, v_ecef, bc, rho_val);
     ublas::vector<double> acc_drag = drag_perturbations(r_ecef, v_ecef, BStar);
@@ -375,9 +376,9 @@ ublas::vector<double> Perturbations(double rx, double ry, double rz, double vx, 
     // Gravitational Perturbations
     ublas::vector<double> aJ = gravitational_perturbations(mu_E, rad, r_ecef);
 
-    // std::cout << "aJ(0)--- = " << aJ(0) << std::endl;
-    // std::cout << "aJ(1)--- = " << aJ(1) << std::endl;
-    // std::cout << "aJ(2)--- = " << aJ(2) << std::endl;
+    // std::cout << "acc_drag0)--- = " << acc_drag(0) << std::endl;
+    // std::cout << "acc_drag(1)--- = " << acc_drag(1) << std::endl;
+    // std::cout << "acc_drag(2)--- = " << acc_drag(2) << std::endl;
 
     // Sum of perturbations
     ublas::vector<double> acc_total = acc_drag + aJ;

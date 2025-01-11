@@ -10,7 +10,7 @@ project(${PROJECT_NAME} CXX)
 cmake_policy(SET CMP0054 NEW)
 
 # if CMAKE_BUILD_TYPE is not specified, take 'Release' as default
-set(${PROJECT_NAME}_CXX_FLAGS "-std=c++17 -O3 -funroll-loops -ffast-math")
+set(${PROJECT_NAME}_CXX_FLAGS "-std=c++17 -O3 -funroll-loops -march=native -flto -funsafe-math-optimizations")
 set(CMAKE_CXX_FLAGS "${${PROJECT_NAME}_CXX_FLAGS} -Wall -pedantic -g")
 
 find_package(Boost REQUIRED COMPONENTS iostreams system filesystem)

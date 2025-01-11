@@ -27,7 +27,7 @@ std::mutex re_entry_mutex;
 
 using namespace boost::numeric::ublas;
 
-const std::string tle_filename = "input_tle.txt";
+const std::string tle_filename = "../input_tle.txt";
 double BC = get_Bstar_from_TLE(tle_filename);
 
 // Define realtype for consistency with SUNDIALS
@@ -67,7 +67,7 @@ int compute_rhs(sunrealtype t, N_Vector y, N_Vector ydot, UsrData* data) {
     vector<double> pos_ecef = prod(eci_ecef, pos_eci);
 
     // double BC = 0.0;
-    // const std::string tle_filename = "input_tle.txt";
+    // const std::string tle_filename = "../input_tle.txt";
     // double BC = get_Bstar_from_TLE(tle_filename);
     // std::cout << "BSTAR:\t" << BC << std::endl;
 
@@ -178,23 +178,24 @@ Propagator_param Propagator_sundials_parallel_adaptive(double ti, double tf, con
         std::cerr << "Error setting tolerances." << std::endl;
     }
 
-    realtype hmin = 1e-10;        // Minimum step size
-    long int maxsteps = 1e4;    // Maximum steps
-    realtype h_init = 1e-4;       // Initial step size
-        // Set minimum step size
-    if (CVodeSetMinStep(cvode_mem, hmin) != CV_SUCCESS) {
-        std::cerr << "Error setting minimum step size." << std::endl;
-    }
+    // sunrealtype hmin = 1e-10;       // Minimum step size
+    // long int maxsteps = 1e4;        // Maximum steps
+    // sunrealtype h_init = 1e-4;      // Initial step size
+    
+    // // Set minimum step size
+    // if (CVodeSetMinStep(cvode_mem, hmin) != CV_SUCCESS) {
+    //     std::cerr << "Error setting minimum step size." << std::endl;
+    // }
 
-    // Set maximum number of steps
-    if (CVodeSetMaxNumSteps(cvode_mem, maxsteps) != CV_SUCCESS) {
-        std::cerr << "Error setting maximum number of steps." << std::endl;
-    }
+    // // Set maximum number of steps
+    // if (CVodeSetMaxNumSteps(cvode_mem, maxsteps) != CV_SUCCESS) {
+    //     std::cerr << "Error setting maximum number of steps." << std::endl;
+    // }
 
-    // Optionally, set the initial step size
-    if (CVodeSetInitStep(cvode_mem, h_init) != CV_SUCCESS) {
-        std::cerr << "Error setting initial step size." << std::endl;
-    }
+    // // Set the initial step size
+    // if (CVodeSetInitStep(cvode_mem, h_init) != CV_SUCCESS) {
+    //     std::cerr << "Error setting initial step size." << std::endl;
+    // }
 
     SUNMatrix A = SUNDenseMatrix(6, 6, sunctx);          
     SUNLinearSolver LS = SUNLinSol_Dense(y, A, sunctx);  
