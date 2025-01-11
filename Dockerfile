@@ -57,7 +57,7 @@ RUN update-alternatives --install /usr/bin/gcc gcc /usr/bin/gcc-13 60 \
     && update-alternatives --install /usr/bin/g++ g++ /usr/bin/g++-13 60
 
 # Install Boost (latest version)
-RUN wget https://boostorg.jfrog.io/artifactory/main/release/1.82.0/source/boost_1_82_0.tar.gz \
+RUN wget -O boost_1_82_0.tar.gz https://archives.boost.io/release/1.82.0/source/boost_1_82_0.tar.gz \
     && tar xzvf boost_1_82_0.tar.gz \
     && cd boost_1_82_0 \
     && ./bootstrap.sh --prefix=/usr/local \
@@ -87,13 +87,15 @@ RUN cmake .. \
 
 #RUN cp /code/app/AMC_C++/build/AMC_run /code/app
 
-WORKDIR /code/app/AMC_Full_orbit/build
-RUN cmake .. \ 
-    && make -j8
+# WORKDIR /code/app/AMC_Full_orbit/build
+# RUN cmake .. \ 
+#     && make -j8
 
-WORKDIR /code
+# WORKDIR /code
+
+# CMD ["./AMC_run"]
 # Expose the port the app runs on
 EXPOSE 443
 
-# Start the FastAPI application with SSL
+# # Start the FastAPI application with SSL
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "443", "--ssl-keyfile", "/code/key.pem", "--ssl-certfile", "/code/cert.pem"]

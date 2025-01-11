@@ -27,8 +27,6 @@ std::mutex re_entry_mutex;
 
 using namespace boost::numeric::ublas;
 
-const std::string tle_filename = "input_tle.txt";
-double BC = get_Bstar_from_TLE(tle_filename);
 
 // Define realtype for consistency with SUNDIALS
 typedef double sunrealtype;
@@ -53,80 +51,24 @@ struct UsrData {
     ublas::matrix<double> current_P_N_S;
 };
 
-int ODE_single(sunrealtype t, N_Vector y, N_Vector ydot, void* user_data) {
-
-    UsrData *dat = static_cast<UsrData*>(user_data);
-    auto nnx = dat->dtc;
-
-    auto ecef_eci = dat->current_ecef_to_eci;
-    auto eci_ecef = dat->current_eci_to_ecef;
-    auto PM = dat->current_PM;
-    auto PNS = dat->current_P_N_S;
-
-    // std::cout << " --------------ODE_single---------------------- " << std::endl; 
-    // std::cout << ecef_eci(0,0) << ", " << ecef_eci(0,1) << ", " << ecef_eci(0,2) << std::endl;
-    // std::cout << ecef_eci(1,0) << ", " << ecef_eci(1,1) << ", " << ecef_eci(1,2) << std::endl;
-    // std::cout << ecef_eci(2,0) << ", " << ecef_eci(2,1) << ", " << ecef_eci(2,2) << std::endl << std::endl;
-    // std::cout << " --------------------------------------------- " << std::endl; 
-
-
-    // std::cout << " -----ODE_single---- " << nnx << std::endl; 
-
-    sunrealtype *y_data = N_VGetArrayPointer(y);
-    sunrealtype *ydot_data = N_VGetArrayPointer(ydot);
-
-
-    ublas:vector<double> pos_eci(3);
-    pos_eci(0) = y_data[0];
-    pos_eci(1) = y_data[1];
-    pos_eci(2) = y_data[2];
-    vector<double> pos_ecef = prod(eci_ecef, pos_eci);
-
-    // double BC = 0.0;
-    ublas::vector<double> perturbing_accelerations = Perturbations(pos_ecef[0], pos_ecef[1], pos_ecef[2], y_data[3], y_data[4], y_data[5], BC);
-    vector<double> perturb_accn = prod(ecef_eci, perturbing_accelerations);
-
-    // std::cout << "perturb_accn: " << perturb_accn << "\n";
-
-    const double mue = 3.986004418e5;
-    ydot_data[0] = y_data[3];
-    ydot_data[1] = y_data[4];
-    ydot_data[2] = y_data[5];
-
-    double radn = std::pow((std::pow(y_data[0], 2) + std::pow(y_data[1], 2) + std::pow(y_data[2], 2)), 1.5);
-    ydot_data[3] = ((-mue * y_data[0]) / radn) + perturb_accn(0);
-    ydot_data[4] = ((-mue * y_data[1]) / radn) + perturb_accn(1);
-    ydot_data[5] = ((-mue * y_data[2]) / radn) + perturb_accn(2);
-
-    return 0;
-}
-// 
-int rhs_function(sunrealtype t, N_Vector y, N_Vector ydot, void* user_data) {
-
-    // UserData *data = static_cast<UserData*>(user_data);
-    UsrData *data = static_cast<UsrData*>(user_data);
-
-    auto nnx = data->dtc;
-
+int compute_rhs(sunrealtype t, N_Vector y, N_Vector ydot, UsrData* data) {
     auto ecef_eci = data->current_ecef_to_eci;
     auto eci_ecef = data->current_eci_to_ecef;
-    auto PM = data->current_PM;
-    auto PNS = data->current_P_N_S;
 
-    sunrealtype *y_data = N_VGetArrayPointer(y);
-    sunrealtype *ydot_data = N_VGetArrayPointer(ydot);
+    sunrealtype* y_data = N_VGetArrayPointer(y);
+    sunrealtype* ydot_data = N_VGetArrayPointer(ydot);
 
-
-    ublas:vector<double> pos_eci(3);
+    ublas::vector<double> pos_eci(3);
     pos_eci(0) = y_data[0];
     pos_eci(1) = y_data[1];
     pos_eci(2) = y_data[2];
     vector<double> pos_ecef = prod(eci_ecef, pos_eci);
 
-
-
-    // double BC = 0.0;
-    ublas::vector<double> perturbing_accelerations = Perturbations(pos_ecef[0], pos_ecef[1], pos_ecef[2], y_data[3], y_data[4], y_data[5], BC);
+    double BC = 0.0;
+    ublas::vector<double> perturbing_accelerations = Perturbations(
+        pos_ecef[0], pos_ecef[1], pos_ecef[2],
+        y_data[3], y_data[4], y_data[5], BC
+    );
     vector<double> perturb_accn = prod(ecef_eci, perturbing_accelerations);
 
     const double mue = 3.986004418e5;
@@ -134,7 +76,11 @@ int rhs_function(sunrealtype t, N_Vector y, N_Vector ydot, void* user_data) {
     ydot_data[1] = y_data[4];
     ydot_data[2] = y_data[5];
 
-    double radn = std::pow((std::pow(y_data[0], 2) + std::pow(y_data[1], 2) + std::pow(y_data[2], 2)), 1.5);
+    double radn = std::pow(
+        (std::pow(y_data[0], 2) +
+         std::pow(y_data[1], 2) +
+         std::pow(y_data[2], 2)), 1.5
+    );
     ydot_data[3] = ((-mue * y_data[0]) / radn) + perturb_accn(0);
     ydot_data[4] = ((-mue * y_data[1]) / radn) + perturb_accn(1);
     ydot_data[5] = ((-mue * y_data[2]) / radn) + perturb_accn(2);
@@ -142,7 +88,15 @@ int rhs_function(sunrealtype t, N_Vector y, N_Vector ydot, void* user_data) {
     return 0;
 }
 
+int ODE_single(sunrealtype t, N_Vector y, N_Vector ydot, void* user_data) {
+    UsrData* data = static_cast<UsrData*>(user_data);
+    return compute_rhs(t, y, ydot, data);
+}
 
+int rhs_function(sunrealtype t, N_Vector y, N_Vector ydot, void* user_data) {
+    UsrData* data = static_cast<UsrData*>(user_data);
+    return compute_rhs(t, y, ydot, data);
+}
 
 
 Propagator_param Propagator_sundials_parallel_adaptive(double ti, double tf, const ublas::matrix<double>& ode_in, double a_tol, double r_tol, int rand_int,double jdt)
@@ -217,6 +171,25 @@ Propagator_param Propagator_sundials_parallel_adaptive(double ti, double tf, con
     if (CVodeSStolerances(cvode_mem, r_tol, a_tol) != CV_SUCCESS) {
         std::cerr << "Error setting tolerances." << std::endl;
     }
+
+    realtype hmin = 1e-10;        // Minimum step size
+    long int maxsteps = 1e4;    // Maximum steps
+    realtype h_init = 1e-4;       // Initial step size
+        // Set minimum step size
+    if (CVodeSetMinStep(cvode_mem, hmin) != CV_SUCCESS) {
+        std::cerr << "Error setting minimum step size." << std::endl;
+    }
+
+    // Set maximum number of steps
+    if (CVodeSetMaxNumSteps(cvode_mem, maxsteps) != CV_SUCCESS) {
+        std::cerr << "Error setting maximum number of steps." << std::endl;
+    }
+
+    // Optionally, set the initial step size
+    if (CVodeSetInitStep(cvode_mem, h_init) != CV_SUCCESS) {
+        std::cerr << "Error setting initial step size." << std::endl;
+    }
+
     SUNMatrix A = SUNDenseMatrix(6, 6, sunctx);          
     SUNLinearSolver LS = SUNLinSol_Dense(y, A, sunctx);  
 
@@ -241,7 +214,7 @@ Propagator_param Propagator_sundials_parallel_adaptive(double ti, double tf, con
 
 
 
-    while (t < tf) {
+    while (t <+ tf) {
         auto [P_N_S, ecef2eci, pm_matrix] = COORDINATESYSTEM::ecef_to_eci(iau80arr, e80, TT[step_count], ddpsi, ddeps, JD_vector[step_count], lod, xp, yp);
 
         P_N_S_mat(step_count*3+0,0) = P_N_S(0,0); P_N_S_mat(step_count*3+0,1) = P_N_S(0,1); P_N_S_mat(step_count*3+0,2) = P_N_S(0,2);
@@ -271,7 +244,7 @@ Propagator_param Propagator_sundials_parallel_adaptive(double ti, double tf, con
         sunrealtype next_t = std::min(t + 1.0, tf); // Adjust step to not overshoot tf
 
         int flag = CVode(cvode_mem, next_t, y, &t, CV_ONE_STEP); // Step one step at a time
-        if (t < tf){
+        if (t <= tf){
             // std::cout << t << ", " << y_data[0] << ", " << y_data[1] << ", " << y_data[2] << std::endl;
 
             ublas::vector<double> poseci(3);
@@ -333,7 +306,7 @@ Propagator_param Propagator_sundials_parallel_adaptive(double ti, double tf, con
     // std::cout << "ecef_to_eci_mat_cols: " << P_N_S_mat.size2() << "\n";
     // std::cout << "eci_to_ecef_mat_rows: " << P_N_S_mat.size1() << "\n";
     // std::cout << "eci_to_ecef_mat_cols: " << P_N_S_mat.size2() << "\n";
-    // std::cout << "pm_matrix_mat_rows: " << P_N_S_mat.size1() << "\n";
+    // std::cout << "pm_matrix_mat_rows: " << P_N_S_mat.size1() << "\n";f
     // std::cout << "pm_matrix_mat_cols: " << P_N_S_mat.size2() << "\n";
 
     SUNLinSolFree(LS);
@@ -423,7 +396,11 @@ Propagator_param Propagator_sundials_parallel_adaptive(double ti, double tf, con
                 data->current_P_N_S = ublas::subrange(pm_matrix_mat, j * 3, j * 3 + 3, 0, 3);
                 
 
-                sunrealtype next_t = t + dt_vector[j];
+                // sunrealtype next_t = t + dt_vector[j];
+                // sunrealtype next_t = std::min(t + dt_vector[j], tf); // Adjust step to not overshoot tf
+                sunrealtype proposed_t = t + dt_vector[j];
+                sunrealtype next_t = (proposed_t > tf) ? tf : proposed_t; // Avoid overshooting tf
+
                 int flag = CVode(cvode_mem, next_t, y, &t, CV_NORMAL); // Step to the next fixed time point
 
                 // if (t < tf){
@@ -450,7 +427,8 @@ Propagator_param Propagator_sundials_parallel_adaptive(double ti, double tf, con
                 //     }
                 // }
 
-                if (t < tf) {
+                // std::cout << "Flag:" << (t <= tf) << std::endl;
+                if (t <= tf) {
                     ublas::vector<double> poseci(3);
                     poseci(0) = y_data[0];
                     poseci(1) = y_data[1];
@@ -458,6 +436,8 @@ Propagator_param Propagator_sundials_parallel_adaptive(double ti, double tf, con
                     vector<double> posecef = prod(ublas::subrange(eci_to_ecef_mat, j * 3, j * 3 + 3, 0, 3), poseci);
 
                     double posecef_radd = std::sqrt(std::pow(posecef(0), 2) + std::pow(posecef(1), 2) + std::pow(posecef(2), 2)) - 6378.0;
+
+                    // std::cout << "Altitude:" << posecef_radd << std::endl;
 
                     if (posecef_radd < 1.0) {
                         {
@@ -536,4 +516,3 @@ Propagator_param Propagator_sundials_parallel_adaptive(double ti, double tf, con
 
     return output;
 }
-
