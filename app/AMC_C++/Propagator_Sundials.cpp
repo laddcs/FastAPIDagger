@@ -221,7 +221,7 @@ Propagator_param Propagator_sundials_parallel_adaptive(double ti, double tf, con
 
 
 
-    while (t <+ tf) {
+    while (t <= tf) {
         auto [P_N_S, ecef2eci, pm_matrix] = COORDINATESYSTEM::ecef_to_eci(iau80arr, e80, TT[step_count], ddpsi, ddeps, JD_vector[step_count], lod, xp, yp);
 
         P_N_S_mat(step_count*3+0,0) = P_N_S(0,0); P_N_S_mat(step_count*3+0,1) = P_N_S(0,1); P_N_S_mat(step_count*3+0,2) = P_N_S(0,2);
