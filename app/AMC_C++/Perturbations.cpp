@@ -367,6 +367,8 @@ ublas::vector<double> Perturbations(double rx, double ry, double rz, double vx, 
     // double bc = B_C;
     double BStar = B_C;
 
+    std::cout << "BSTAR\t :" << B_C << "\n";
+
     // ublas::vector<double> acc_drag = atmospheric_drag(r_ecef, v_ecef, bc, rho_val);
     ublas::vector<double> acc_drag = drag_perturbations(r_ecef, v_ecef, BStar);
 

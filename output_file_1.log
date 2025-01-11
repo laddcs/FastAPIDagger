@@ -53,19 +53,19 @@ par.day: 26
 par.hour: 17
 par.minute: 0
 par.seconds 45.665568001823
-0 0 0 0 0 0 1 1 1 1 1 1 Discrepancy: 236.680049906844
-Discrepancy Part 1: 323.153985890813
-Discrepancy Part 2: 64735.8637196705
-Accuracy: 0.018942383784416
+0 0 0 0 0 0 1 1 1 1 1 1 Discrepancy: 556.507777831222
+Discrepancy Part 1: 323.346217411663
+Discrepancy Part 2: 64833.6848837143
+Accuracy: 0.0173141169134893
 par.year: 2024
 jd: 2460579.5
 jdFrac: 0.708861870000021
 par.dimensions-------------------: 6
 par.dim_noise--------------------: 0
-236.680049906844
-323.153985890813
-64735.8637196705
-Computer guess: 86
+556.507777831222
+323.346217411663
+64833.6848837143
+Computer guess: 150
 numrecsobs-----2: 2088
 jdspwstart: 2458484.5
 ----------predicted---------- 
@@ -164,8 +164,8 @@ Current_time_index: 91
 Current_time_index: 92
 Current_time_index: 93
  Re-entry Detected 
-Centroid of Point Cloud: [ 2.02650767 48.70277326]
-Covariance Matrix of Point Cloud: [[4.67049018e-04 6.37529556e-05]
- [6.37529556e-05 4.08369247e-05]]
+Centroid of Point Cloud: [ 2.03562626 48.70405189]
+Covariance Matrix of Point Cloud: [[5.42353120e-04 6.56685937e-05]
+ [6.56685937e-05 4.49351840e-05]]
  ----------------- 
-Time difference = 6.263581 sec
+Time difference = 8.14631 sec
