@@ -87,15 +87,13 @@ RUN cmake .. \
 
 #RUN cp /code/app/AMC_C++/build/AMC_run /code/app
 
-# WORKDIR /code/app/AMC_Full_orbit/build
-# RUN cmake .. \ 
-#     && make -j8
+WORKDIR /code/app/AMC_Full_orbit/build
+RUN cmake .. \ 
+    && make -j8
 
-# WORKDIR /code
-
-# CMD ["./AMC_run"]
+WORKDIR /code
 # Expose the port the app runs on
 EXPOSE 443
 
-# # Start the FastAPI application with SSL
+# Start the FastAPI application with SSL
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "443", "--ssl-keyfile", "/code/key.pem", "--ssl-certfile", "/code/cert.pem"]
