@@ -50,11 +50,15 @@ RUN wget https://github.com/Kitware/CMake/releases/download/v3.27.5/cmake-3.27.5
 RUN add-apt-repository ppa:ubuntu-toolchain-r/test -y \
     && apt-get update
     
-RUN apt-get install -y gcc-13 g++-13
+RUN apt-get update && apt-get install -y gcc-11 g++-11 \
+&& update-alternatives --install /usr/bin/gcc gcc /usr/bin/gcc-11 100 \
+&& update-alternatives --install /usr/bin/g++ g++ /usr/bin/g++-11 100
+
+#RUN apt-get install -y gcc-13 g++-13
 
 # Set GCC 13 as the default
-RUN update-alternatives --install /usr/bin/gcc gcc /usr/bin/gcc-13 60 \
-    && update-alternatives --install /usr/bin/g++ g++ /usr/bin/g++-13 60
+#RUN update-alternatives --install /usr/bin/gcc gcc /usr/bin/gcc-13 60 \
+#    && update-alternatives --install /usr/bin/g++ g++ /usr/bin/g++-13 60
 
 # Install Boost (latest version)
 RUN wget -O boost_1_82_0.tar.gz https://archives.boost.io/release/1.82.0/source/boost_1_82_0.tar.gz \
@@ -82,14 +86,17 @@ WORKDIR /code/app/AMC_C++/build
 # WORKDIR /code
 
 # Run CMake to configure the project, then build it with Make
-RUN cmake .. \ 
-    && make -j8
-
+RUN cmake .. \
+    -DCMAKE_CXX_FLAGS="-Wno-error -O2 -fno-lto -fno-fat-lto-objects -fno-unsafe-math-optimizations" \
+    -DCMAKE_EXE_LINKER_FLAGS="-fno-lto -fno-fat-lto-objects" \
+    -DCMAKE_VERBOSE_MAKEFILE=ON \
+    && make VERBOSE=1 -j1
+    
 #RUN cp /code/app/AMC_C++/build/AMC_run /code/app
 
-WORKDIR /code/app/AMC_Full_orbit/build
-RUN cmake .. \ 
-    && make -j8
+#WORKDIR /code/app/AMC_Full_orbit/build
+#RUN cmake .. \ 
+#    && make -j8
 
 WORKDIR /code
 # Expose the port the app runs on

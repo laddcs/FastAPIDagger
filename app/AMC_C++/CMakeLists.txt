@@ -10,8 +10,9 @@ project(${PROJECT_NAME} CXX)
 cmake_policy(SET CMP0054 NEW)
 
 # if CMAKE_BUILD_TYPE is not specified, take 'Release' as default
-set(${PROJECT_NAME}_CXX_FLAGS "-std=c++17 -O3 -funroll-loops -march=native -flto -funsafe-math-optimizations")
-set(CMAKE_CXX_FLAGS "${${PROJECT_NAME}_CXX_FLAGS} -Wall -pedantic -g")
+set(${PROJECT_NAME}_CXX_FLAGS "-std=c++17 -O2 -funroll-loops -march=native -fno-unsafe-math-optimizations -fno-lto")
+set(CMAKE_CXX_FLAGS "${${PROJECT_NAME}_CXX_FLAGS} -Wall -pedantic -g -Wno-error -fno-fat-lto-objects")
+set(CMAKE_INTERPROCEDURAL_OPTIMIZATION FALSE)
 
 find_package(Boost REQUIRED COMPONENTS iostreams system filesystem)
 find_package(TBB REQUIRED)
