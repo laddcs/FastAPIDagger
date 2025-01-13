@@ -50,15 +50,11 @@ RUN wget https://github.com/Kitware/CMake/releases/download/v3.27.5/cmake-3.27.5
 RUN add-apt-repository ppa:ubuntu-toolchain-r/test -y \
     && apt-get update
     
-RUN apt-get update && apt-get install -y gcc-11 g++-11 \
-&& update-alternatives --install /usr/bin/gcc gcc /usr/bin/gcc-11 100 \
-&& update-alternatives --install /usr/bin/g++ g++ /usr/bin/g++-11 100
-
-#RUN apt-get install -y gcc-13 g++-13
+RUN apt-get install -y gcc-13 g++-13
 
 # Set GCC 13 as the default
-#RUN update-alternatives --install /usr/bin/gcc gcc /usr/bin/gcc-13 60 \
-#    && update-alternatives --install /usr/bin/g++ g++ /usr/bin/g++-13 60
+RUN update-alternatives --install /usr/bin/gcc gcc /usr/bin/gcc-13 60 \
+    && update-alternatives --install /usr/bin/g++ g++ /usr/bin/g++-13 60
 
 # Install Boost (latest version)
 RUN wget -O boost_1_82_0.tar.gz https://archives.boost.io/release/1.82.0/source/boost_1_82_0.tar.gz \
