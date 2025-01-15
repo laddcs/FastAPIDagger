@@ -18,6 +18,128 @@
 
 namespace ublas = boost::numeric::ublas;
 
+double get_Bstar_from_TLE(const std::string& fname) {
+    std::ifstream file(fname);
+    if (!file.is_open()) {
+        std::cerr << "Error: Unable to open TLE file " << fname << std::endl;
+        exit(0); 
+    }
+
+    std::string tline;
+    std::getline(file, tline);
+    file.close();
+
+    if (tline.length() < 61) {
+        std::cerr << "Error: TLE line too short, check file" << std::endl;
+        exit(0); 
+    }
+
+    // Extract BStar components
+    int BStar_sign = (tline[53] == '-') ? -1 : 1; 
+    double BStar_term = std::stod("0." + tline.substr(54, 5));
+    int BStar_exp_sign = (tline[59] == '-') ? -1 : 1;
+    int BStar_exp = tline[60] - '0'; // Convert char to integer
+
+    // Calculate BStar
+    double BStar = BStar_sign * BStar_term * std::pow(10, BStar_exp_sign * BStar_exp);
+
+    return BStar;
+}
+
+struct AtmosphereLayer {
+    double h, r, H;
+};
+
+double USSA76_atmosphere(double z) {
+    const int NUM_LAYERS = 28;
+    static const AtmosphereLayer layers[NUM_LAYERS] = {
+        // Geometric altitudes (km), densities (kg/m^3), and scale heights (km)
+        {0,     1.225,       7.310},       // 0
+        {25,    4.008e-2,   6.427},        // 1
+        {30,    1.841e-2,   6.546},        // 2
+        {40,    3.996e-3,   7.360},        // 3
+        {50,    1.027e-3,   8.342},        // 4
+        {60,    3.097e-4,   7.583},        // 5
+        {70,    8.283e-5,   6.661},        // 6
+        {80,    1.846e-5,   5.927},        // 7
+        {90,    3.416e-6,   5.533},        // 8
+        {100,   5.606e-7,   5.703},        // 9
+        {110,   9.708e-8,   6.782},        // 10
+        {120,   2.222e-8,   9.973},        // 11
+        {130,   8.152e-9,  13.243},        // 12
+        {140,   3.831e-9,  16.322},        // 13
+        {150,   2.076e-9,  21.652},        // 14
+        {180,   5.194e-10, 27.974},        // 15
+        {200,   2.541e-10, 34.934},        // 16
+        {250,   6.073e-11, 43.342},        // 17
+        {300,   1.916e-11, 49.755},        // 18
+        {350,   7.014e-12, 54.513},        // 19
+        {400,   2.803e-12, 58.019},        // 20
+        {450,   1.184e-12, 60.980},        // 21
+        {500,   5.215e-13, 65.654},        // 22
+        {600,   1.137e-13, 76.377},        // 23
+        {700,   3.070e-14, 100.587},       // 24
+        {800,   1.136e-14, 147.203},       // 25
+        {900,   5.759e-15, 208.020},       // 26
+        {1000,  3.561e-15, 250.0}          // 27
+    };
+
+    // Handle altitudes outside of the range
+    z = std::max(0.0, std::min(z, 1000.0));
+
+    // Binary Search to find the interval
+    auto it = std::lower_bound(layers, layers + NUM_LAYERS, z,
+        [](const AtmosphereLayer& layer, double alt) { return layer.h < alt; }
+    );
+    int i = std::distance(layers, it) - 1; // Adjust for 0-based indexing and to point to the lower bound
+
+    // Handle the exact 1000 km case
+    if (z == 1000) i = NUM_LAYERS - 1;
+
+    // Exponential interpolation
+    double density = layers[i].r * std::exp(-(z - layers[i].h) / layers[i].H);
+
+    return density;
+}
+
+ublas::vector<double> cross_product(const ublas::vector<double>& a, const ublas::vector<double>& b) {
+    assert(a.size() == 3 && b.size() == 3 && "Cross product operands must be 3D vectors");
+    
+    ublas::vector<double> result(3); // Explicit pre-allocation
+    result(0) = a(1)*b(2) - a(2)*b(1);
+    result(1) = a(2)*b(0) - a(0)*b(2);
+    result(2) = a(0)*b(1) - a(1)*b(0);
+    return result;
+}
+
+ublas::vector<double> drag_perturbations(
+    const ublas::vector<double> &r_ecef, 
+    const ublas::vector<double> &v_ecef,
+    double BStar
+) {
+    const double Re = 6378.14; // Earth's radius in km
+    const double mu = 398600; // Standard gravitational parameter of Earth in km^3/s^2
+    ublas::vector<double> wE(3, 0.0); // Angular velocity of Earth in rad/s
+    wE(2) = 7.2921159e-5; // Only z-component is non-zero
+    const double rho_0 = 0.15696615; // kg/(m^2 * Re)
+
+    // Calculate relative velocity
+    ublas::vector<double> Vrel = v_ecef - cross_product(wE, r_ecef);
+    double vrel = ublas::norm_2(Vrel);
+    ublas::vector<double> uv = Vrel / vrel;
+
+    // Calculate altitude and atmospheric density
+    double r_bar = ublas::norm_2(r_ecef);
+    double alt = r_bar - Re;
+    double rho_h_alt = USSA76_atmosphere(alt);
+
+    // Drag
+    ublas::vector<double> aD = -(rho_h_alt / rho_0) * BStar * pow(1000 * vrel, 2) * uv;
+    aD /= 1000; // Convert to km/s^2
+
+    return aD;
+}
+
 // Function to compute atmospheric drag
 // ublas::vector<double> atmospheric_drag(const ublas::vector<double> &r_ecef, const ublas::vector<double> &v_ecef, double B, double rho) {
 //     ublas::vector<double> v_vec = v_ecef;
@@ -93,10 +215,6 @@ ublas::vector<double> gravitational_perturbations(double mu, double r_bar, const
 
     return aJ_sum;
 }
-
-
-
-
 
 
 
@@ -230,7 +348,6 @@ ublas::vector<double> gravitational_perturbations(double mu, double r_bar, const
 
 
 
-
 ublas::vector<double> Perturbations(double rx, double ry, double rz, double vx, double vy, double vz, double B_C) {
 
     ublas::vector<double> r_ecef(3);
@@ -248,19 +365,24 @@ ublas::vector<double> Perturbations(double rx, double ry, double rz, double vx, 
     double mu_E = 3.986004418e5;
     // double rho_val = 1.0;
     // double bc = B_C;
+    double BStar = B_C;
+
+    // std::cout << "BSTAR\t :" << B_C << "\n";
+    // std::cout << "BSTAR--- = " << BStar << std::endl;
 
     // ublas::vector<double> acc_drag = atmospheric_drag(r_ecef, v_ecef, bc, rho_val);
+    ublas::vector<double> acc_drag = drag_perturbations(r_ecef, v_ecef, BStar);
 
     // Gravitational Perturbations
     ublas::vector<double> aJ = gravitational_perturbations(mu_E, rad, r_ecef);
 
-    // std::cout << "aJ(0)--- = " << aJ(0) << std::endl;
-    // std::cout << "aJ(1)--- = " << aJ(1) << std::endl;
-    // std::cout << "aJ(2)--- = " << aJ(2) << std::endl;
+    // std::cout << "acc_drag0)--- = " << acc_drag(0) << std::endl;
+    // std::cout << "acc_drag(1)--- = " << acc_drag(1) << std::endl;
+    // std::cout << "acc_drag(2)--- = " << acc_drag(2) << std::endl;
 
     // Sum of perturbations
-    // ublas::vector<double> acc_total = acc_drag + aJ;
-    ublas::vector<double> acc_total = aJ;
+    ublas::vector<double> acc_total = acc_drag + aJ;
+    // ublas::vector<double> acc_total = aJ;
 
     return acc_total;
 }

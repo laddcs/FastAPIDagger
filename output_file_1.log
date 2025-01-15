@@ -1,0 +1,174 @@
+lines: 2
+longstr1: 1 58428U 23165D   24270.70886187  .00000174  00000-0  17801-3 0 99995
+longstr2: 2 58428  49.4526 197.5312 5795445 215.0337  89.5109 20.17641047 43086
+char_longstr1: 1 58428U 23165D   24270.70886187  .00000174  00000-0  17801-3 0 99995
+char_longstr2: 2 58428  49.4526 197.5312 5795445 215.0337  89.5109 20.17641047 43086
+&satrec.satnum--: 58428
+&satrec.classification--: U
+&satrec.intldesg--: 23165D_
+&satrec.epochyr--: 24
+&&satrec.epochdays--: 270.709
+&satrec.inclo------------: 49.4526
+&satrec.nodeo--: 197.531
+&satrec.ecco--: 0.579545
+&satrec.epochyr--: 24
+&&satrec.argpo--: 215.034
+&&satrec.mo----------------: 89.5109
+ 58428
+satrec.bstar-------------: 0.00017801
+Pos_vector: -6923.47994005826 -2259.87238762293 81.1003229481722
+Vel_vector: -2.03794101077373 -4.32140759961444 4.09907824727992
+satrec.jdsatepoch: 2460579.5
+satrec.jdsatepochF: 0.708861870000021
+1-hey: 
+reci_vector: -6935.65987913445 -2221.53684183096 97.8317559103312
+veci_vector: -2.05197116678888 -4.30990661635353 4.10418432477166
+satrec.epochyr--: 24
+mon--: 9
+day: 26
+hr: 17
+min: 0
+sec--: 45.665568001823
+p: 3804.02837443553
+a: 5708.64357717675
+ecc: 0.577613266001534
+incl: 0.862440499225592
+omega: 3.4400653506641
+argp: 3.75624137786544
+nu: 2.54463190154263
+Initial_Ensemble_size: 200
+Number_Resample_Bootstrap: 100
+Accuracy_check_frequency: 1
+Accuracy_Percent_Bound: 1e+18
+Accuracy_Upper_Bound: 0.5
+Accuracy_Lower_Bound: 0
+Final_Time: 2600
+MU_Pos_vector: -6935.65987913445 -2221.53684183096 97.8317559103312
+MU_Vel_vector: -2.05197116678888 -4.30990661635353 4.10418432477166
+Covar_pos: 0.4 0.4 0.4
+Covar_vel: 0.0005 0.0005 0.0005
+par.year--: 2024
+par.month: 9
+par.day: 26
+par.hour: 17
+par.minute: 0
+par.seconds 45.665568001823
+0 0 0 0 0 0 1 1 1 1 1 1 Discrepancy: 146.196234315697
+Discrepancy Part 1: 323.336093037788
+Discrepancy Part 2: 64821.5738947799
+Accuracy: 0.0194038686620668
+par.year: 2024
+jd: 2460579.5
+jdFrac: 0.708861870000021
+par.dimensions-------------------: 6
+par.dim_noise--------------------: 0
+146.196234315697
+323.336093037788
+64821.5738947799
+Computer guess: 14
+numrecsobs-----2: 2088
+jdspwstart: 2458484.5
+----------predicted---------- 
+Size 1: 25000, i: 2133
+Current_time_index: 1
+Current_time_index: 2
+Current_time_index: 3
+Current_time_index: 4
+Current_time_index: 5
+Current_time_index: 6
+Current_time_index: 7
+Current_time_index: 8
+Current_time_index: 9
+Current_time_index: 10
+Current_time_index: 11
+Current_time_index: 12
+Current_time_index: 13
+Current_time_index: 14
+Current_time_index: 15
+Current_time_index: 16
+Current_time_index: 17
+Current_time_index: 18
+Current_time_index: 19
+Current_time_index: 20
+Current_time_index: 21
+Current_time_index: 22
+Current_time_index: 23
+Current_time_index: 24
+Current_time_index: 25
+Current_time_index: 26
+Current_time_index: 27
+Current_time_index: 28
+Current_time_index: 29
+Current_time_index: 30
+Current_time_index: 31
+Current_time_index: 32
+Current_time_index: 33
+Current_time_index: 34
+Current_time_index: 35
+Current_time_index: 36
+Current_time_index: 37
+Current_time_index: 38
+Current_time_index: 39
+Current_time_index: 40
+Current_time_index: 41
+Current_time_index: 42
+Current_time_index: 43
+Current_time_index: 44
+Current_time_index: 45
+Current_time_index: 46
+Current_time_index: 47
+Current_time_index: 48
+Current_time_index: 49
+Current_time_index: 50
+Current_time_index: 51
+Current_time_index: 52
+Current_time_index: 53
+Current_time_index: 54
+Current_time_index: 55
+Current_time_index: 56
+Current_time_index: 57
+Current_time_index: 58
+Current_time_index: 59
+Current_time_index: 60
+Current_time_index: 61
+Current_time_index: 62
+Current_time_index: 63
+Current_time_index: 64
+Current_time_index: 65
+Current_time_index: 66
+Current_time_index: 67
+Current_time_index: 68
+Current_time_index: 69
+Current_time_index: 70
+Current_time_index: 71
+Current_time_index: 72
+Current_time_index: 73
+Current_time_index: 74
+Current_time_index: 75
+Current_time_index: 76
+Current_time_index: 77
+Current_time_index: 78
+Current_time_index: 79
+Current_time_index: 80
+Current_time_index: 81
+Current_time_index: 82
+Current_time_index: 83
+Current_time_index: 84
+Current_time_index: 85
+Current_time_index: 86
+Current_time_index: 87
+Current_time_index: 88
+Current_time_index: 89
+Current_time_index: 90
+Current_time_index: 91
+Current_time_index: 92
+Current_time_index: 93
+Current_time_index: 94
+Current_time_index: 95
+Current_time_index: 96
+ Re-entry Detected 
+Centroid of Point Cloud: [ 1.96245159 48.88410908]
+Covariance Matrix of Point Cloud: [[7.69310883e-04 9.99686289e-05]
+ [9.99686289e-05 4.56488594e-05]]
+ ----------------- 
+Time difference = 9.724243 sec

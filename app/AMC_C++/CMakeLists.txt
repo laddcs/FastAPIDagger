@@ -10,8 +10,9 @@ project(${PROJECT_NAME} CXX)
 cmake_policy(SET CMP0054 NEW)
 
 # if CMAKE_BUILD_TYPE is not specified, take 'Release' as default
-set(${PROJECT_NAME}_CXX_FLAGS "-std=c++17")
-set(CMAKE_CXX_FLAGS "${${PROJECT_NAME}_CXX_FLAGS} -Wall -pedantic -g")
+set(${PROJECT_NAME}_CXX_FLAGS "-std=c++17 -O2 -funroll-loops -march=native -fno-unsafe-math-optimizations -fno-lto")
+set(CMAKE_CXX_FLAGS "${${PROJECT_NAME}_CXX_FLAGS} -Wall -pedantic -g -Wno-error -fno-fat-lto-objects")
+set(CMAKE_INTERPROCEDURAL_OPTIMIZATION FALSE)
 
 find_package(Boost REQUIRED COMPONENTS iostreams system filesystem)
 find_package(TBB REQUIRED)
@@ -30,6 +31,13 @@ if(CMAKE_SYSTEM_PROCESSOR MATCHES "aarch64")
   add_definitions(-DEMBEDDED_ARM)
 endif()
 
+if(CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64") # Common for many Azure VMs
+  message("* Optimizing for ${CMAKE_SYSTEM_PROCESSOR} (Azure Generic)")
+  add_compile_options(-mtune=generic -march=x86-64 -Wl,-O1) # Generic x86-64 optimizations
+elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "amd64") # For specific AMD-based Azure VMs
+  message("* Optimizing for ${CMAKE_SYSTEM_PROCESSOR} (Azure AMD)")
+  add_compile_options(-mtune=znver2 -march=amd64) # Optimizations for AMD Zen 2 (common in some Azure VMs)
+endif()
 
 
 ############################################################################
