@@ -404,83 +404,12 @@ async def run_dagger(inputs: daggerInput, background_tasks: BackgroundTasks):
     # Add the script execution to background tasks
     background_tasks.add_task(run_script_in_background, script_path, filepath, inputs.variable_name)
     return {"message": "Script execution started, check back for results"}
-
-@app.post("/runAMC/",  tags=["Re-entry events and Impact Location Prediction"], include_in_schema=False, summary="Start running the AMC", description="Use the last uploaded TLE file to kick off an instance of AMC for each individual TLE")
-async def runamc(background_tasks: BackgroundTasks, current_user: User = Depends(get_current_user)):
-    """
-    ## Test
-    """
-    tle_file_path = "app/AMC_numba_4odeint/Python_Translation_orbital/tle_input.txt"
-    script_path = "app/AMC_numba_4odeint/Parameter_Definition_orbital.py"
-    
-    # Read TLE file and split into pairs of lines
-    try:
-        with open(tle_file_path, "r") as file:
-            lines = file.readlines()
-        
-        # Ensure we have pairs of lines
-        if len(lines) % 2 != 0:
-            raise ValueError("TLE file does not contain an even number of lines")
-        
-        tle_pairs = [(lines[i], lines[i+1]) for i in range(0, len(lines), 2)]
-        
-        # Generate TLE files
-        tle_file = ""
-        for tle1, tle2 in tle_pairs:
-            timestamp = datetime.now().strftime("%Y%m%d%H%M%S%f")
-            tle_file = f"app/AMC_numba_4odeint/Python_Translation_orbital/tle_{timestamp}.txt"
-            print(tle_file)
-            with open(tle_file, "w") as tle:
-                tle.write(tle1)
-                tle.write(tle2)
-        print(script_path)
-        # Run all scripts concurrently in the background
-        background_tasks.add_task(run_script_in_background, script_path, tle_file)
-        
-        return {"message": f"Started {len(tle_pairs)} instances of the script"}
-    
-    except Exception as e:
-        logger.error(f"Error in /runAMC/: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
-        
-@app.post("/runAMCOld/", include_in_schema=False)
-async def runamc(background_tasks: BackgroundTasks):
-    tle_file_path = "app/AMC-Python-Orbital/Python_Translation_orbital/tle_input.txt"
-    script_path = "app/AMC-Python-Orbital/Parameter_Definition_orbital.py"
-    
-    # Read TLE file and split into pairs of lines
-    try:
-        with open(tle_file_path, "r") as file:
-            lines = file.readlines()
-        
-        # Ensure we have pairs of lines
-        if len(lines) % 2 != 0:
-            raise ValueError("TLE file does not contain an even number of lines")
-        
-        tle_pairs = [(lines[i], lines[i+1]) for i in range(0, len(lines), 2)]
-        
-        # Run script for each TLE pair
-        for tle1, tle2 in tle_pairs:
-            timestamp = datetime.now().strftime("%Y%m%d%H%M%S%f")
-            tle_file = f"app/AMC-Python-Orbital/Python_Translation_orbital/tle_{timestamp}.txt"
-            print(tle_file)
-            with open(tle_file, "w") as tle:
-                tle.write(tle1)
-                tle.write(tle2)
-            
-            background_tasks.add_task(run_script_in_background, script_path, tle_file)
-        
-        return {"message": f"Started {len(tle_pairs)} instances of the script"}
-    
-    except Exception as e:
-        logger.error(f"Error in /runAMC/: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
     
 @app.post("/runCPP/", tags=["Re-entry events and Impact Location Prediction"], include_in_schema=False)
 async def runcpp():
     global valid_reentry_TLE
     if not valid_reentry_TLE:
-        return JSONResponse(status_code=500, content={"error": "Upload a valid Re-entry TLE"})
+        return JSONResponse(status_code=204, content={"message": "No valid reentry detected"})
     
     executable_path = os.path.join("app", "AMC_C++", "build")
     executable = "./AMC_run"
@@ -513,7 +442,8 @@ async def download_image(image_name: str, current_user: User = Depends(get_curre
         raise HTTPException(status_code=500, detail=str(e))
 
 @app.get("/get_Lat_Lon_confidence_plot/",  tags=["Re-entry events and Impact Location Prediction"], include_in_schema=False)
-async def download_image(current_user: User = Depends(get_current_user)):
+#async def download_image(current_user: User = Depends(get_current_user)):
+async def download_image():
     image_path = os.path.join("app", "AMC_C++", "build", "Lat_Lon_confidence_plot.png")
     if not os.path.exists(image_path):
         return JSONResponse(status_code=500, content = {"error":"No Lat_Lon_confidence_plot available"})
@@ -523,8 +453,8 @@ async def download_image(current_user: User = Depends(get_current_user)):
         return JSONResponse(status_code=500, content={"error": str(e)})
 
 @app.post("/fullAMC/", tags=["Re-entry events and Impact Location Prediction"], include_in_schema=True, summary="Run Full AMC Process")
-async def full_amc(line1: str = Form(...), line2: str = Form(...), current_user: User = Depends(get_current_user)):
-#async def full_amc(line1: str = Form(...), line2: str = Form(...)):
+#async def full_amc(line1: str = Form(...), line2: str = Form(...), current_user: User = Depends(get_current_user)):
+async def full_amc(line1: str = Form(...), line2: str = Form(...)):
     """
     This endpoint runs the full AMC process and gets the resulting confidence plot
 
@@ -560,6 +490,16 @@ async def full_amc(line1: str = Form(...), line2: str = Form(...), current_user:
         return FileResponse(image_path)
     except Exception as e:
         return JSONResponse(status_code=500, content={"error": str(e)})
+
+    '''try:
+        json_path = os.path.join("app", "AMC_C++", "build", "AMC_plot_data.json")
+        if not os.path.exists(json_path):
+            return JSONResponse(status_code=500, content={"error": "No AMC_plot_data.json available"})
+        
+        with open(json_path, "r") as json_file:
+            data = json.load(json_file)
+    
+        return JSONResponse(status_code=200, content=data)'''
 
 @app.post("/amcFullOrbit/", tags=["Target Search and Reacquire"], include_in_schema=False, summary="Run Target Search and Reacquire AMC")
 async def amc_full_orbit(line1: str = Form(...), line2: str = Form(...), nominal_id: str = Form(...)):

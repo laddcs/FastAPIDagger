@@ -4,6 +4,7 @@ FROM ubuntu:22.04
 WORKDIR /code
 
 # Install necessary system dependencies including Boost
+
 RUN apt-get update && apt-get install -y \
     software-properties-common \
     python3-pip \
@@ -22,7 +23,8 @@ RUN apt-get update && apt-get install -y \
     cmake \
     build-essential \
     libtbb-dev \
-    libc6
+    libc6 \
+    openjdk-11-jre
 
 # Add Microsoft repository and install msodbcsql18 driver
 RUN curl https://packages.microsoft.com/keys/microsoft.asc | tee /etc/apt/trusted.gpg.d/microsoft.asc && \
@@ -46,15 +48,12 @@ RUN wget https://github.com/Kitware/CMake/releases/download/v3.27.5/cmake-3.27.5
     && mkdir /opt/cmake \
     && sh cmake-3.27.5-linux-x86_64.sh --skip-license --prefix=/opt/cmake \
     && ln -s /opt/cmake/bin/cmake /usr/local/bin/cmake
-   
-RUN add-apt-repository ppa:ubuntu-toolchain-r/test -y \
-    && apt-get update
-    
-RUN apt-get install -y gcc-13 g++-13
+
+RUN apt-get install -y gcc g++
 
 # Set GCC 13 as the default
-RUN update-alternatives --install /usr/bin/gcc gcc /usr/bin/gcc-13 60 \
-    && update-alternatives --install /usr/bin/g++ g++ /usr/bin/g++-13 60
+#RUN update-alternatives --install /usr/bin/gcc gcc /usr/bin/gcc-13 60 \
+#    && update-alternatives --install /usr/bin/g++ g++ /usr/bin/g++-13 60
 
 # Install Boost (latest version)
 RUN wget -O boost_1_82_0.tar.gz https://archives.boost.io/release/1.82.0/source/boost_1_82_0.tar.gz \
@@ -72,10 +71,16 @@ RUN wget https://github.com/LLNL/sundials/releases/download/v7.1.1/sundials-7.1.
     && make -j$(nproc) \
     && make install
 
+# Download and extract Kafka
+RUN wget https://downloads.apache.org/kafka/3.9.0/kafka_2.13-3.9.0.tgz \
+    && tar -xzf kafka_2.13-3.9.0.tgz -C /opt/ \
+    && rm kafka_2.13-3.9.0.tgz
+
 # Copy the application code and other necessary files into the container
 COPY ./app /code/app
 COPY ./cert.pem /code/cert.pem
 COPY ./key.pem /code/key.pem
+COPY ./kafka.properties /code/kafka.properties
 
 # Set the working directory to the build folder of the C++ project
 WORKDIR /code/app/AMC_C++/build
