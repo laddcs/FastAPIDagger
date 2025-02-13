@@ -411,7 +411,10 @@ void AMC_Core_function
 
                 // --------------------------------------------- //
 
-                std::cout << "Current_time_index: " << Current_time_index << "\n";
+                // std::cout << "Current_time_index: " << Current_time_index << "\n";
+                if (Current_time_index % 500 == 0) {
+                        std::cout << "Current_time_index: " << Current_time_index << "\n";
+                        }
         
 
                 Monte_Carlo_Sample[Current_time_index].Discrepency = Monte_Carlo_Sample[Current_time_index - 1].Discrepency; 
