@@ -61,8 +61,8 @@ if(Boost_FOUND)
   
   #----------------------------------#
   
-  add_executable(re_entry_check re_entry_check.cpp SGP4.cpp matrix_operations.cpp Astro_Functions.cpp Astro_Coordinate_Conversion.cpp
-  include/SGP4.h include/MatrixOperations.h include/Astro_Functions.h include/Astro_Coordinate_Conversion.h)
+  add_executable(re_entry_check re_entry_check.cpp SGP4.cpp matrix_operations.cpp Astro_Functions.cpp Astro_Coordinate_Conversion.cpp Perturbations.cpp
+  include/SGP4.h include/MatrixOperations.h include/Astro_Functions.h include/Astro_Coordinate_Conversion.h include/Perturbations.h)
   
   target_include_directories(re_entry_check PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} ${Boost_INCLUDE_DIRS} TBB::tbb PRIVATE ${SUNDIALS_INCLUDE_DIRS} ${Python3_INCLUDE_DIRS})
   target_link_libraries(re_entry_check PUBLIC ${Boost_LIBRARIES} TBB::tbb PRIVATE SUNDIALS::cvode SUNDIALS::nvecserial Python3::Python)
