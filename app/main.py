@@ -8,6 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, FileResponse, HTMLResponse
 from fastapi import FastAPI, File, UploadFile, HTTPException, BackgroundTasks, Depends, status, APIRouter, Form, Security
 from fastapi.openapi.docs import get_swagger_ui_html
+from fastapi.staticfiles import StaticFiles
 from passlib.context import CryptContext
 from pydantic import BaseModel
 import shutil
@@ -81,6 +82,11 @@ async def app_lifespan(app: FastAPI) -> AsyncGenerator:
     db.close()
 
 app = FastAPI(lifespan=app_lifespan)
+
+IMAGE_DIRECTORY = "app/AMC_C++/build"
+
+# Mount the directory to serve images
+app.mount("/images", StaticFiles(directory=IMAGE_DIRECTORY), name="images")
 
 app.add_middleware(AdminRouteMiddleware)
 
@@ -456,7 +462,7 @@ async def download_image():
 #async def full_amc(line1: str = Form(...), line2: str = Form(...), current_user: User = Depends(get_current_user)):
 async def full_amc(line1: str = Form(...), line2: str = Form(...)):
     """
-    This endpoint runs the full AMC process and gets the resulting confidence plot
+    This endpoint runs the full AMC process and returns the resulting JSON response and confidence plot
 
     ### Parameters:
     - line1: First line of the TLE.
@@ -481,26 +487,39 @@ async def full_amc(line1: str = Form(...), line2: str = Form(...)):
     if isinstance(cpp_response, JSONResponse) and cpp_response.status_code != 200:
         return JSONResponse(status_code=cpp_response.status_code, content=cpp_response.body.decode())
 
-    # Step 3: Retrieve the Lat/Lon confidence plot
-    try:
-        image_path = os.path.join("app", "AMC_C++", "build", "Lat_Lon_confidence_plot.png")
-        if not os.path.exists(image_path):
-            return JSONResponse(status_code=500, content={"error": "No Lat_Lon_confidence_plot available"})
-        
-        return FileResponse(image_path)
-    except Exception as e:
-        return JSONResponse(status_code=500, content={"error": str(e)})
+    # Step 3: Generate a unique filename for the image
+    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    unique_filename = f"Lat_Lon_confidence_plot_{timestamp}.png"
+    
+    image_source_path = os.path.join("app", "AMC_C++", "build", "Lat_Lon_confidence_plot.png")
+    image_dest_path = os.path.join("app", "AMC_C++", "build", unique_filename)
 
-    '''try:
+    try:
+        if not os.path.exists(image_source_path):
+            return JSONResponse(status_code=500, content={"error": "No Lat_Lon_confidence_plot available"})
+
+        # Rename the image file to prevent overwrites
+        os.rename(image_source_path, image_dest_path)
+        
+        # Construct the full URL to access the image
+        image_url = f"https://20.97.129.68/images/{unique_filename}"
+
+        # Load JSON data
         json_path = os.path.join("app", "AMC_C++", "build", "AMC_plot_data.json")
         if not os.path.exists(json_path):
             return JSONResponse(status_code=500, content={"error": "No AMC_plot_data.json available"})
-        
-        with open(json_path, "r") as json_file:
-            data = json.load(json_file)
-    
-        return JSONResponse(status_code=200, content=data)'''
 
+        with open(json_path, "r") as json_file:
+            json_data = json.load(json_file)
+
+        # Inject the image URL at the top of the response
+        json_data["image_url"] = image_url
+
+        return JSONResponse(status_code=200, content=json_data)
+
+    except Exception as e:
+        return JSONResponse(status_code=500, content={"error": str(e)})
+        
 @app.post("/amcFullOrbit/", tags=["Target Search and Reacquire"], include_in_schema=False, summary="Run Target Search and Reacquire AMC")
 async def amc_full_orbit(line1: str = Form(...), line2: str = Form(...), nominal_id: str = Form(...)):
     # Step 1: Upload TLE

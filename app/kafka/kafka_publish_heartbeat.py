@@ -49,7 +49,7 @@ BROKERS = [
     "b-1-public.apollocluster.isivjt.c3.kafka.us-gov-west-1.amazonaws.com:9196"
 ]
 TOPIC = "ss5.service.heartbeat"
-PUBLIC_IP = "172.175.47.15"
+PUBLIC_IP = "20.97.129.68"
 # Authentication credentials
 USERNAME, PASSWORD = get_kafka_credentials()
 
@@ -58,7 +58,7 @@ def call_run_cpp():
     url = f"https://{PUBLIC_IP}/runCPP/"
 
     try:
-        response = requests.post(url, timeout=10, verify=False)  # Use POST request
+        response = requests.post(url, timeout=60, verify=False)  # Use POST request
         if response.status_code == 200 or response.status_code == 204:
             print(f"runCPP succeeded on {PUBLIC_IP}")
             return True

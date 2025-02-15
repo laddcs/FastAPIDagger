@@ -39,18 +39,19 @@ BROKERS = [
     "b-2-public.apollocluster.isivjt.c3.kafka.us-gov-west-1.amazonaws.com:9196",
     "b-1-public.apollocluster.isivjt.c3.kafka.us-gov-west-1.amazonaws.com:9196"
 ]
+
 #TOPIC = "test-environment.ss5"
 TOPIC = "ss2.data.elset.sgp4"
 
 # Authentication credentials
 USERNAME, PASSWORD = get_kafka_credentials()
-PUBLIC_IP = "172.175.47.15"
+PUBLIC_IP = "20.97.129.68"
 
 def call_amc_endpoint(line1, line2):
     """Calls the fullAMC endpoint with TLE data and returns the JSON response."""
     url = f"https://{PUBLIC_IP}/fullAMC/"
     try:
-        payload = {"line1": line1, "line2": line2}
+        payload = {"line1": line1, "line2": line2, "return_json": True}
         response = requests.post(url, json=payload, verify=False)  # Disable SSL warnings
         if response.status_code == 200:
             return response.json()
@@ -94,6 +95,13 @@ def main():
         print("Message Payload:", message.value)
 
         # Process the message
+        # Call the fullAMC endpoint
+        if "line1" in message and "line2" in message:
+            line1 = message.value["line1"]
+            line2 = message.value["line2"]
+            amc_response = call_amc_endpoint(line1, line2)
+            print(amc_response)
+
         
 if __name__ == "__main__":
     main()
