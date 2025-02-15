@@ -113,8 +113,8 @@ ublas::vector<double> cross_product(const ublas::vector<double>& a, const ublas:
 }
 
 ublas::vector<double> drag_perturbations(
-    const ublas::vector<double> &r_ecef, 
-    const ublas::vector<double> &v_ecef,
+    const ublas::vector<double> &r_eci, 
+    const ublas::vector<double> &v_eci,
     double BStar
 ) {
     const double Re = 6378.14; // Earth's radius in km
@@ -124,12 +124,12 @@ ublas::vector<double> drag_perturbations(
     const double rho_0 = 0.15696615; // kg/(m^2 * Re)
 
     // Calculate relative velocity
-    ublas::vector<double> Vrel = v_ecef - cross_product(wE, r_ecef);
+    ublas::vector<double> Vrel = v_eci - cross_product(wE, r_eci);
     double vrel = ublas::norm_2(Vrel);
     ublas::vector<double> uv = Vrel / vrel;
 
     // Calculate altitude and atmospheric density
-    double r_bar = ublas::norm_2(r_ecef);
+    double r_bar = ublas::norm_2(r_eci);
     double alt = r_bar - Re;
     double rho_h_alt = USSA76_atmosphere(alt);
 
@@ -350,18 +350,18 @@ ublas::vector<double> gravitational_perturbations(double mu, double r_bar, const
 
 ublas::vector<double> Perturbations(double rx, double ry, double rz, double vx, double vy, double vz, double B_C) {
 
-    ublas::vector<double> r_ecef(3);
-    r_ecef(0) = rx;
-    r_ecef(1) = ry;
-    r_ecef(2) = rz;
+    ublas::vector<double> r_eci(3);
+    r_eci(0) = rx;
+    r_eci(1) = ry;
+    r_eci(2) = rz;
 
-    ublas::vector<double> v_ecef(3);
-    v_ecef(0) = vx;
-    v_ecef(1) = vy;
-    v_ecef(2) = vz;
+    ublas::vector<double> v_eci(3);
+    v_eci(0) = vx;
+    v_eci(1) = vy;
+    v_eci(2) = vz;
 
     // // Atmospheric Drag
-    double rad = norm_2(r_ecef);
+    double rad = norm_2(r_eci);
     double mu_E = 3.986004418e5;
     // double rho_val = 1.0;
     // double bc = B_C;
@@ -370,11 +370,11 @@ ublas::vector<double> Perturbations(double rx, double ry, double rz, double vx, 
     // std::cout << "BSTAR\t :" << B_C << "\n";
     // std::cout << "BSTAR--- = " << BStar << std::endl;
 
-    // ublas::vector<double> acc_drag = atmospheric_drag(r_ecef, v_ecef, bc, rho_val);
-    ublas::vector<double> acc_drag = drag_perturbations(r_ecef, v_ecef, BStar);
+    // ublas::vector<double> acc_drag = atmospheric_drag(r_eci, v_eci, bc, rho_val);
+    ublas::vector<double> acc_drag = drag_perturbations(r_eci, v_eci, BStar);
 
     // Gravitational Perturbations
-    ublas::vector<double> aJ = gravitational_perturbations(mu_E, rad, r_ecef);
+    ublas::vector<double> aJ = gravitational_perturbations(mu_E, rad, r_eci);
 
     // std::cout << "acc_drag0)--- = " << acc_drag(0) << std::endl;
     // std::cout << "acc_drag(1)--- = " << acc_drag(1) << std::endl;

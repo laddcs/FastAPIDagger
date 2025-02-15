@@ -15,22 +15,23 @@
 #include <boost/numeric/ublas/operation.hpp>
 
 
-namespace ublas = boost::numeric::ublas;
 #include "fun.h"
 #include "SGP4.h"
 #include "Astro_Functions.h"
 #include "Astro_Coordinate_Conversion.h"
 #include "MatrixOperations.h"
 #include "AMC_Core.h"
+#include "Perturbations.h"
 
-
+namespace ublas = boost::numeric::ublas;
 using namespace MatrixLib;
 using namespace COORDINATESYSTEM;
 
 #define _USE_MATH_DEFINES
 # define M_PI 3.14159265358979323846  /* M_PI */
 
-
+const std::string tle_filename = "../input_tle.txt";
+double BC = get_Bstar_from_TLE(tle_filename);
 
 int main() {
     //----------------------Position and Velocity vector from TLE--------------------//
@@ -59,20 +60,28 @@ int main() {
     std::ofstream outfile("re_entry_check.txt");
 
     if(r_p < RE + alt_h){
-        std::cout << "---- Re-entry Detected!!! ----" << std::endl;
+        std::cout << "---- Re-entry Detected!!! ----" << "\n";
         outfile << "**************************************" << "\n";
         outfile << "*                                    *" << "\n";
         outfile << "*        Re-entry Detected!!!        *" << "\n";
         outfile << "*                                    *" << "\n";
         outfile << "**************************************" << "\n";
+        if (BC == 0) {
+            std::cout << "Warning: Bstar value is 0." << "\n";
+            outfile << "Warning: Bstar value is 0." << "\n";
+        }
     }
     else{
-        std::cout << "---- Re-entry not Detected. Please input a valid re-entry TLE ----" << std::endl;
+        std::cout << "---- Re-entry not Detected. Please input a valid re-entry TLE ----" << "\n";
         outfile << "**************************************************************************" << "\n";
         outfile << "*                                                                        *" << "\n";
         outfile << "*        Re-entry not Detected. Please input a valid re-entry TLE        *" << "\n";
         outfile << "*                                                                        *" << "\n";
         outfile << "**************************************************************************" << "\n";
+        if (BC == 0) {
+            std::cout << "Warning: Bstar value is 0." << "\n";
+            outfile << "Warning: Bstar value is 0." << "\n";
+        }
     }
 
     outfile.close();

@@ -72,10 +72,11 @@ int compute_rhs(sunrealtype t, N_Vector y, N_Vector ydot, UsrData* data) {
     // std::cout << "BSTAR:\t" << BC << std::endl;
 
     ublas::vector<double> perturbing_accelerations = Perturbations(
-        pos_ecef[0], pos_ecef[1], pos_ecef[2],
+        pos_eci[0], pos_eci[1], pos_eci[2],
         y_data[3], y_data[4], y_data[5], BC
     );
-    vector<double> perturb_accn = prod(ecef_eci, perturbing_accelerations);
+    // vector<double> perturb_accn = prod(ecef_eci, perturbing_accelerations);
+    vector<double> perturb_accn = perturbing_accelerations;
 
     const double mue = 3.986004418e5;
     ydot_data[0] = y_data[3];
