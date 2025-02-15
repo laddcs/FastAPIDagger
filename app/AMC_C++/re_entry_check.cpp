@@ -54,10 +54,11 @@ int main() {
     double r_a = a*(1 + ecc);
 
     double RE = 6378.137;
+    double alt_h = 150;
 
     std::ofstream outfile("re_entry_check.txt");
 
-    if(r_p < RE){
+    if(r_p < RE + alt_h){
         std::cout << "---- Re-entry Detected!!! ----" << std::endl;
         outfile << "**************************************" << "\n";
         outfile << "*                                    *" << "\n";
