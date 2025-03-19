@@ -1,7 +1,6 @@
 import json
 import os
 import requests
-from jsonschema import validate
 from kafka import KafkaConsumer
 
 kafka_properties_file = "../../kafka.properties"
@@ -41,25 +40,12 @@ BROKERS = [
 ]
 
 #TOPIC = "test-environment.ss5"
-TOPIC = "ss2.data.elset.sgp4"
+TOPIC = "ss5.launch.trajectory"
 
 # Authentication credentials
 USERNAME, PASSWORD = get_kafka_credentials()
-PUBLIC_IP = "20.97.129.68"
+PUBLIC_IP = "4.152.115.114"
 
-def call_amc_endpoint(line1, line2):
-    """Calls the fullAMC endpoint with TLE data and returns the JSON response."""
-    url = f"https://{PUBLIC_IP}/fullAMC/"
-    try:
-        payload = {"line1": line1, "line2": line2, "return_json": True}
-        response = requests.post(url, json=payload, verify=False)  # Disable SSL warnings
-        if response.status_code == 200:
-            return response.json()
-        else:
-            return {"error": f"Failed AMC run with status code {response.status_code}"}
-    except Exception as e:
-        return {"error": str(e)}
-    
 def main():
     # Load header schema
     with open(os.path.join(os.path.dirname(__file__), "schemas/header_schema.json")) as f:
@@ -84,23 +70,15 @@ def main():
     )
     # Consume messages
     for message in consumer:
-        # Deserialize headers
-        headers = {k: json.loads(v.decode('utf-8')) for k, v in message.headers}
-
-        # Optional: validate against schema
-        #validate(instance=headers, schema=header_schema)
-        #validate(instance=message.value, schema=payload_schema)
+        headers = {}
+        for k, v in message.headers:
+            try:
+                headers[k] = json.loads(v.decode('utf-8'))  # Try to parse as JSON
+            except json.JSONDecodeError:
+                headers[k] = v.decode('utf-8')  # If it's not JSON, store as a string
 
         print("Message Headers:", headers)
         print("Message Payload:", message.value)
-
-        # Process the message
-        # Call the fullAMC endpoint
-        if "line1" in message and "line2" in message:
-            line1 = message.value["line1"]
-            line2 = message.value["line2"]
-            amc_response = call_amc_endpoint(line1, line2)
-            print(amc_response)
 
         
 if __name__ == "__main__":

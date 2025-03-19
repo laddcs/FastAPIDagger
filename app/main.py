@@ -25,6 +25,8 @@ from app.models import Base, User, SessionLocal, engine, UserRole, AMC_Execution
 from dotenv import load_dotenv
 from starlette.middleware.base import BaseHTTPMiddleware
 
+PUBLIC_IP = "4.152.115.114"
+
 # Custom Middleware to adjust route visibility
 class AdminRouteMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request, call_next):
@@ -376,7 +378,7 @@ async def create_tle_file(line1: str = Form(...), line2: str = Form(...)):
                 return JSONResponse(status_code=200, content={"message": "Valid Re-entry TLE"})
             else:
                 valid_reentry_TLE = False
-                return JSONResponse(status_code=500, content={"message": f"No Re-entry detected. Upload a valid Re-entry TLE."})
+                return JSONResponse(status_code=422, content={"message": f"No Re-entry detected. Upload a valid Re-entry TLE."})
         
         
         except Exception as e:
@@ -386,22 +388,6 @@ async def create_tle_file(line1: str = Form(...), line2: str = Form(...)):
     except Exception as e:
         valid_reentry_TLE = False
         return JSONResponse(status_code=500, content={"message": f"Error uploading/validating Re-entry TLE: {str(e)}"})
-    
-    
-'''@app.post("/uploadTLEOld/", include_in_schema=False) # Can upload a file with this endpoint that is used as input to DAGGER
-async def create_tle_file(tles: List[List[str]]):
-    directory_path = "app/AMC-Python-Orbital/Python_Translation_orbital"
-    os.makedirs(directory_path, exist_ok=True)
-    # Define the path to save the file
-    file_path = os.path.join(directory_path, "tle_input.txt")
-    try:
-        with open(file_path, "w") as file:
-            for tle in tles:
-                file.write(tle[0] + "\n")
-                file.write(tle[1] + "\n")       
-        return {"message": "TLE file created successfully"}
-    except Exception as e:
-        return JSONResponse(status_code=500, content={"message": f"TLE input file failed to create: {str(e)}"})'''
     
 @app.post("/dagger/", include_in_schema=False,  tags=["Run DAGGER"])  
 async def run_dagger(inputs: daggerInput, background_tasks: BackgroundTasks):
@@ -415,7 +401,7 @@ async def run_dagger(inputs: daggerInput, background_tasks: BackgroundTasks):
 async def runcpp():
     global valid_reentry_TLE
     if not valid_reentry_TLE:
-        return JSONResponse(status_code=204, content={"message": "No valid reentry detected"})
+        return JSONResponse(status_code=422, content={"message": "No valid reentry detected"})
     
     executable_path = os.path.join("app", "AMC_C++", "build")
     executable = "./AMC_run"
@@ -502,7 +488,7 @@ async def full_amc(line1: str = Form(...), line2: str = Form(...)):
         os.rename(image_source_path, image_dest_path)
         
         # Construct the full URL to access the image
-        image_url = f"https://20.97.129.68/images/{unique_filename}"
+        image_url = f"https://{PUBLIC_IP}/images/{unique_filename}"
 
         # Load JSON data
         json_path = os.path.join("app", "AMC_C++", "build", "AMC_plot_data.json")
@@ -514,6 +500,8 @@ async def full_amc(line1: str = Form(...), line2: str = Form(...)):
 
         # Inject the image URL at the top of the response
         json_data["image_url"] = image_url
+        json_data["line1"] = line1
+        json_data["line2"] = line2
 
         return JSONResponse(status_code=200, content=json_data)
 
@@ -574,7 +562,7 @@ async def amc_full_orbit(line1: str = Form(...), line2: str = Form(...), nominal
     except Exception as e:
         return JSONResponse(status_code=500, content={"message": f"Error reading Point_Cloud_output.json: {str(e)}"})
 
-@admin_router.post("/register", tags = ["Account"], response_model=dict, include_in_schema=True)
+@admin_router.post("/register", tags = ["Account"], response_model=dict, include_in_schema=False)
 def register_user(
     user: UserCreate, 
     db: Session = Depends(get_db), 
@@ -595,7 +583,7 @@ def register_user(
     db.refresh(new_user)
     return {"username": new_user.username, "is_admin": new_user.is_admin}
 
-@app.post("/changePassword", tags=["Account"], include_in_schema=True, summary="Change Password")
+@app.post("/changePassword", tags=["Account"], include_in_schema=False, summary="Change Password")
 async def change_password(current_password: str = Form(...), new_password: str = Form(...), current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     """
     Allows authenticated users to change their password.
@@ -629,25 +617,3 @@ async def change_password(current_password: str = Form(...), new_password: str =
     db.refresh(user)
     
     return {"message": "Password updated successfully"}
-
-@app.get("/check_AMC_progress/", include_in_schema=False)
-async def check_progress():
-    try:
-        with open('amc_progress.log', 'r') as file:
-            logs = file.read()
-        return {"logs": logs}
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
-    
-@app.get("/check_AMC_errors/", include_in_schema=False)
-async def check_errors():
-    error_log_path = 'amc_error.log'
-    if os.path.exists(error_log_path):
-        try:
-            with open(error_log_path, 'r') as file:
-                logs = file.read()
-            return {"errors": logs}
-        except Exception as e:
-            raise HTTPException(status_code=500, detail=str(e))
-    else:
-        return {"errors": "No errors"}

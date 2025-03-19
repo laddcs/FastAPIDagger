@@ -7,7 +7,6 @@ from jsonschema import validate
 from kafka import KafkaProducer
 import requests
 
-
 kafka_properties_file = "../../kafka.properties"
 
 def get_current_time():
@@ -49,9 +48,10 @@ BROKERS = [
     "b-1-public.apollocluster.isivjt.c3.kafka.us-gov-west-1.amazonaws.com:9196"
 ]
 TOPIC = "ss5.service.heartbeat"
-PUBLIC_IP = "20.97.129.68"
+
 # Authentication credentials
 USERNAME, PASSWORD = get_kafka_credentials()
+PUBLIC_IP = "4.152.115.114"
 
 def call_run_cpp():
     """Call the /runCPP/ endpoint and ensure it executes successfully."""
@@ -59,7 +59,7 @@ def call_run_cpp():
 
     try:
         response = requests.post(url, timeout=60, verify=False)  # Use POST request
-        if response.status_code == 200 or response.status_code == 204:
+        if response.status_code == 200 or response.status_code == 422:
             print(f"runCPP succeeded on {PUBLIC_IP}")
             return True
         else:
@@ -76,12 +76,12 @@ def main():
         else:
             status = "not online"
         # Load header schema
-        with open(os.path.join(os.path.dirname(__file__), "schemas/header_schema.json")) as f:
+        '''with open(os.path.join(os.path.dirname(__file__), "schemas/header_schema.json")) as f:
             header_schema = json.load(f)
 
         # Load payload schema
         with open(os.path.join(os.path.dirname(__file__), "schemas/payload_schema.json")) as f:
-            payload_schema = json.load(f)
+            payload_schema = json.load(f)'''
         id = str(uuid.uuid4())
         HEADER = {
             "messageId": id,
@@ -104,7 +104,7 @@ def main():
         #validate(instance=PAYLOAD, schema=payload_schema)
 
         # Add serialized headers to the Kafka message
-        headers = [(k, json.dumps(v).encode('utf-8')) for k, v in HEADER.items()]
+        headers = [(k, v.encode('utf-8')) for k, v in HEADER.items()]
         # Initialize the Kafka producer with SASL_SSL and SCRAM-SHA-512
         producer = KafkaProducer(
             bootstrap_servers=BROKERS,
@@ -114,7 +114,6 @@ def main():
             sasl_plain_password=PASSWORD,
             value_serializer=lambda v: json.dumps(v).encode('utf-8'),
         )
-
         try:
             # Send message with header and payload
             producer.send(TOPIC, value=PAYLOAD, headers=headers)

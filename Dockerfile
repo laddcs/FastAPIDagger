@@ -24,7 +24,8 @@ RUN apt-get update && apt-get install -y \
     build-essential \
     libtbb-dev \
     libc6 \
-    openjdk-11-jre
+    openjdk-11-jre \ 
+    libsnappy-dev
 
 # Add Microsoft repository and install msodbcsql18 driver
 RUN curl https://packages.microsoft.com/keys/microsoft.asc | tee /etc/apt/trusted.gpg.d/microsoft.asc && \
@@ -56,11 +57,11 @@ RUN apt-get install -y gcc g++
 #    && update-alternatives --install /usr/bin/g++ g++ /usr/bin/g++-13 60
 
 # Install Boost (latest version)
-RUN wget -O boost_1_82_0.tar.gz https://archives.boost.io/release/1.82.0/source/boost_1_82_0.tar.gz \
-    && tar xzvf boost_1_82_0.tar.gz \
-    && cd boost_1_82_0 \
-    && ./bootstrap.sh --prefix=/usr/local \
-    && ./b2 -j$(nproc) install
+#RUN wget -O boost_1_82_0.tar.gz https://archives.boost.io/release/1.82.0/source/boost_1_82_0.tar.gz \
+#    && tar xzvf boost_1_82_0.tar.gz \
+#    && cd boost_1_82_0 \
+#    && ./bootstrap.sh --prefix=/usr/local \
+#    && ./b2 -j$(nproc) install
 
 # Install SUNDIALS from source (latest)
 RUN wget https://github.com/LLNL/sundials/releases/download/v7.1.1/sundials-7.1.1.tar.gz \
